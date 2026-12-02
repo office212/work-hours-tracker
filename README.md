@@ -6,127 +6,161 @@
 
 <br><br>
 
-<a href="https://office212.github.io/work-hours-tracker/"><img alt="Open the app" src="https://img.shields.io/badge/Open%20the%20app-%E2%86%92-4f46e5?style=for-the-badge&labelColor=4f46e5"></a>
+<img src="docs/readme/badge-build.svg" height="28" alt="No build step">
+<img src="docs/readme/badge-deps.svg" height="28" alt="Zero dependencies">
+<img src="docs/readme/badge-pwa.svg" height="28" alt="Installable PWA">
+<img src="docs/readme/badge-offline.svg" height="28" alt="Works offline">
+<img src="docs/readme/badge-sync.svg" height="28" alt="Synced to your Google Drive">
 
 <br><br>
 
-<img alt="No build step" src="https://img.shields.io/badge/build%20step-none-7c3aed?style=flat-square">
-<img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-7c3aed?style=flat-square">
-<img alt="Installable PWA" src="https://img.shields.io/badge/PWA-installable-4f46e5?style=flat-square">
-<img alt="Works offline" src="https://img.shields.io/badge/offline-ready-4f46e5?style=flat-square">
-<img alt="Synced to your Google Drive" src="https://img.shields.io/badge/sync-your%20Google%20Drive-059669?style=flat-square">
+<a href="https://office212.github.io/work-hours-tracker/"><img src="docs/readme/cta.svg" height="60" alt="Open the app"></a>
 
-<br><br>
+<br>
 
-[**Features**](#-features) · [**Views**](#-six-views-one-tap-apart) · [**Privacy**](#-your-data-stays-yours) · [**How it works**](#%EF%B8%8F-how-it-works) · [**Self-hosting**](#-self-hosting)
+<a href="#features"><b>Features</b></a> &nbsp;·&nbsp;
+<a href="#views"><b>Views</b></a> &nbsp;·&nbsp;
+<a href="#privacy"><b>Privacy</b></a> &nbsp;·&nbsp;
+<a href="#how-it-works"><b>How it works</b></a> &nbsp;·&nbsp;
+<a href="#self-hosting"><b>Self-hosting</b></a>
 
 </div>
 
 <br>
 
-> **Work Hours Tracker** is a stopwatch that knows what you worked on, for how long, and for whom.
-> Press start, pick a project, get on with your day. Your hours follow you to every device —
-> and never leave your own Google account.
+<h3 align="center">A stopwatch that knows what you worked on, for how long, and for whom.</h3>
+
+<p align="center">
+Press start, pick a project, get on with your day.<br>
+Your hours follow you to every device — and never leave your own Google account.
+</p>
 
 <br>
 
-## ✨ Features
+<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+
+<h2 align="center" id="features">Features</h2>
+
+<p align="center">Everything a work day needs, and nothing it doesn't.</p>
 
 <table>
 <tr>
 <td width="50%" valign="top">
-
-### ⏱️ A stopwatch that keeps up
-
-Start, pause, resume, **Stop & Save**. Hit <kbd>Space</kbd> to pause or resume without reaching for the mouse. The running time shows in the browser tab title, and the timer survives refreshes and closed tabs.
-
+<br>
+<img src="docs/readme/icon-timer.svg" width="48" height="48" alt="">
+<h3>A stopwatch that keeps up</h3>
+<p>Start, pause, resume, <b>Stop &amp; Save</b>. Hit <kbd>Space</kbd> to pause or resume without reaching for the mouse. The running time shows in the browser tab title, and the timer survives refreshes and closed tabs.</p>
 </td>
 <td width="50%" valign="top">
-
-### 📁 Projects
-
-Unlimited projects for clients, jobs or departments. Star one as the **default** and the timer uses it automatically. Delete a project and its sessions move to the default — nothing is lost.
-
+<br>
+<img src="docs/readme/icon-projects.svg" width="48" height="48" alt="">
+<h3>Projects</h3>
+<p>Unlimited projects for clients, jobs or departments. Star one as the <b>default</b> and the timer uses it automatically. Delete a project and its sessions move to the default — nothing is lost.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-
-### 📝 Notes where they belong
-
-Attach a note to any **session**, and keep a free-text note for each **day** — saved as you type. Forgot to start the timer? Add or edit hours manually.
-
+<br>
+<img src="docs/readme/icon-notes.svg" width="48" height="48" alt="">
+<h3>Notes where they belong</h3>
+<p>Attach a note to any <b>session</b>, and keep a free-text note for each <b>day</b> — saved as you type. Forgot to start the timer? Add or edit hours manually.</p>
 </td>
 <td width="50%" valign="top">
-
-### 📤 Take it with you
-
-Export **Hours (CSV)** for a spreadsheet or invoice, **Notes (CSV)** for your records, or a **Full Backup (JSON)** with everything, including projects and settings.
-
+<br>
+<img src="docs/readme/icon-export.svg" width="48" height="48" alt="">
+<h3>Take it with you</h3>
+<p>Export <b>Hours (CSV)</b> for a spreadsheet or invoice, <b>Notes (CSV)</b> for your records, or a <b>Full Backup (JSON)</b> with everything, including projects and settings.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-
-### 📱 One app, every screen
-
-Mobile-first with a thumb-friendly bottom tab bar; on desktop it widens into top navigation and a side-by-side timer. **Install it** to your home screen and it opens full-screen like a native app.
-
+<br>
+<img src="docs/readme/icon-devices.svg" width="48" height="48" alt="">
+<h3>One app, every screen</h3>
+<p>Mobile-first with a thumb-friendly bottom tab bar; on desktop it widens into top navigation and a side-by-side timer. <b>Install it</b> to your home screen and it opens full-screen like a native app.</p>
 </td>
 <td width="50%" valign="top">
-
-### 🔌 Offline first
-
-Everything works without a connection. Changes are kept on the device and sync automatically the moment you're back online.
-
+<br>
+<img src="docs/readme/icon-offline.svg" width="48" height="48" alt="">
+<h3>Offline first</h3>
+<p>Everything works without a connection. Changes are kept on the device and sync automatically the moment you're back online.</p>
 </td>
 </tr>
 </table>
 
 <br>
 
-## 📊 Six views, one tap apart
+<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+
+<h2 align="center" id="views">Six views, one tap apart</h2>
+
+<p align="center">From the session you just finished to the shape of your whole month.</p>
 
 <div align="center">
-  <img src="docs/readme/views.svg" alt="Week bar chart, month calendar and statistics views" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/views-dark.svg">
+    <img src="docs/readme/views.svg" alt="Week bar chart, month calendar and statistics views" width="100%">
+  </picture>
 </div>
 
 <br>
 
-| | View | What you get |
-|:-:|:--|:--|
-| ◷ | **Timer** | The stopwatch, today's total and today's sessions |
-| 📅 | **Day** | Daily log with a date picker, day note, and edit / delete for each session |
-| 📊 | **Week** | Bar chart plus a per-day breakdown — step back and forth through weeks |
-| 🗓️ | **Month** | A real calendar grid — tap any day to open its details |
-| 📈 | **Stats** | Totals, averages, day streak, hours per project, and highlights like your best day and busiest weekday |
-| ⚙️ | **Account** | Projects, sync status, exports and install |
+<table>
+<tr><th align="left">View</th><th align="left">What you get</th></tr>
+<tr><td><b>Timer</b></td><td>The stopwatch, today's total and today's sessions</td></tr>
+<tr><td><b>Day</b></td><td>Daily log with a date picker, day note, and edit / delete for each session</td></tr>
+<tr><td><b>Week</b></td><td>Bar chart plus a per-day breakdown — step back and forth through weeks</td></tr>
+<tr><td><b>Month</b></td><td>A real calendar grid — tap any day to open its details</td></tr>
+<tr><td><b>Stats</b></td><td>Totals, averages, day streak, hours per project, and highlights like your best day and busiest weekday</td></tr>
+<tr><td><b>Account</b></td><td>Projects, sync status, exports and install</td></tr>
+</table>
 
 Every view can be filtered by project.
 
 <br>
 
-## 🔐 Your data stays yours
+<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
 
-There is no backend and no database. The app is static files, and your hours live in **your own Google Drive**.
+<h2 align="center" id="privacy">Your data stays yours</h2>
 
-- **One-tap Google sign-in** — redirect-based, no popups, no passwords. You stay signed in across refreshes and restarts.
-- **Private storage** — data is written to Drive's hidden `appDataFolder`. It doesn't appear in your Drive, and the app can't see any of your other files.
-- **Minimal permission** — the only scope requested is `drive.appdata`.
-- **One account, one dataset** — each Google account sees only its own hours. Signing out clears the local copy from the device.
+<p align="center">No backend. No database. Static files, and your hours in <b>your own Google Drive</b>.</p>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<h4>One-tap Google sign-in</h4>
+Redirect-based — no popups, no passwords. You stay signed in across refreshes and restarts.
+</td>
+<td width="50%" valign="top">
+<h4>Private storage</h4>
+Data is written to Drive's hidden <code>appDataFolder</code>. It doesn't appear in your Drive, and the app can't see any of your other files.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<h4>Minimal permission</h4>
+The only scope requested is <code>drive.appdata</code>.
+</td>
+<td width="50%" valign="top">
+<h4>One account, one dataset</h4>
+Each Google account sees only its own hours. Signing out clears the local copy from the device.
+</td>
+</tr>
+</table>
 
 <br>
 
-## 🛠️ How it works
+<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
 
-```mermaid
-flowchart LR
-    A["📱 Phone"] <--> S
-    B["💻 Laptop"] <--> S
-    S(["work-hours.json<br/>Drive appDataFolder"])
-    A -.- LA[("localStorage")]
-    B -.- LB[("localStorage")]
-```
+<h2 align="center" id="how-it-works">How it works</h2>
+
+<p align="center">Every device keeps its own copy and syncs through a single private file.</p>
+
+<div align="center">
+  <img src="docs/readme/sync.svg" alt="Phone and laptop each keep a local copy and sync through work-hours.json in your Google Drive appDataFolder" width="100%">
+</div>
+
+<br>
 
 1. **Sign in** — you're redirected to Google and back; the access token is kept on the device.
 2. **Work** — every change is saved locally first, so the app is instant and works offline.
@@ -135,9 +169,11 @@ flowchart LR
 
 <br>
 
-## 🚀 Self-hosting
+<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
 
-No build step and no dependencies — it's plain HTML, CSS and JavaScript.
+<h2 align="center" id="self-hosting">Self-hosting</h2>
+
+<p align="center">No build step and no dependencies — plain HTML, CSS and JavaScript.</p>
 
 ```bash
 git clone https://github.com/office212/work-hours-tracker.git
@@ -185,7 +221,5 @@ work-hours-tracker/
 <br>
 
 <div align="center">
-  <img src="icons/icon.svg" alt="" width="44">
-  <br>
-  <sub>Made for people who would rather do the work than log it.</sub>
+  <img src="docs/readme/footer.svg" alt="Made for people who would rather do the work than log it." width="100%">
 </div>
