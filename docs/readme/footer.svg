@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 150" width="1280" height="150" role="img" aria-label="Made for people who would rather do the work than log it">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4338ca"/><stop offset=".55" stop-color="#4f46e5"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a78bfa" stop-opacity=".7"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <clipPath id="f"><rect width="1280" height="150" rx="32"/></clipPath>
+  </defs>
+  <g clip-path="url(#f)">
+    <rect width="1280" height="150" fill="url(#bg)"/>
+    <circle cx="1120" cy="0" r="240" fill="url(#gl)"/>
+    <g transform="translate(640 50)" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" fill="none">
+      <circle r="17"/><line y2="-10"/>
+      <line x2="7.5" y2="7.5"><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite"/></line>
+    </g>
+    <text x="640" y="110" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff" fill-opacity=".92" text-anchor="middle">Made for people who would rather do the work than log it.</text>
+  </g>
+</svg>
