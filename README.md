@@ -1,91 +1,191 @@
-# ⏱️ Work Hours Tracker
+<div align="center">
 
-A beautiful, clean stopwatch app for tracking work hours — on any device, in any browser.
+<a href="https://office212.github.io/work-hours-tracker/">
+  <img src="docs/readme/hero.svg" alt="Work Hours Tracker — every hour, accounted for" width="100%">
+</a>
 
-**Live:** https://office212.github.io/work-hours-tracker/
+<br><br>
 
----
+<a href="https://office212.github.io/work-hours-tracker/"><img alt="Open the app" src="https://img.shields.io/badge/Open%20the%20app-%E2%86%92-4f46e5?style=for-the-badge&labelColor=4f46e5"></a>
+
+<br><br>
+
+<img alt="No build step" src="https://img.shields.io/badge/build%20step-none-7c3aed?style=flat-square">
+<img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-7c3aed?style=flat-square">
+<img alt="Installable PWA" src="https://img.shields.io/badge/PWA-installable-4f46e5?style=flat-square">
+<img alt="Works offline" src="https://img.shields.io/badge/offline-ready-4f46e5?style=flat-square">
+<img alt="Synced to your Google Drive" src="https://img.shields.io/badge/sync-your%20Google%20Drive-059669?style=flat-square">
+
+<br><br>
+
+[**Features**](#-features) · [**Views**](#-six-views-one-tap-apart) · [**Privacy**](#-your-data-stays-yours) · [**How it works**](#%EF%B8%8F-how-it-works) · [**Self-hosting**](#-self-hosting)
+
+</div>
+
+<br>
+
+> **Work Hours Tracker** is a stopwatch that knows what you worked on, for how long, and for whom.
+> Press start, pick a project, get on with your day. Your hours follow you to every device —
+> and never leave your own Google account.
+
+<br>
 
 ## ✨ Features
 
-### 🔐 Sign in with Google
-- One-tap Google sign-in, no passwords to remember
-- Redirect-based login — no popup windows, stays in the same tab
-- Stays signed in across refreshes and browser restarts (until you sign out)
-- Each Google account gets its own **completely private** data
+<table>
+<tr>
+<td width="50%" valign="top">
 
-### ⏱️ Stopwatch
-- Start, Pause, Resume, Stop & Save, Reset
-- Sessions shorter than a minute can be saved too
-- Pick which **project** each session belongs to, right from the timer
+### ⏱️ A stopwatch that keeps up
+
+Start, pause, resume, **Stop & Save**. Hit <kbd>Space</kbd> to pause or resume without reaching for the mouse. The running time shows in the browser tab title, and the timer survives refreshes and closed tabs.
+
+</td>
+<td width="50%" valign="top">
 
 ### 📁 Projects
-- Create unlimited projects (clients, jobs, departments…)
-- Set a **default project** — the timer uses it automatically, changeable anytime
-- Rename-proof: deleting a project moves its sessions to the default
-- Filter every view by project
 
-### 📝 Notes
-- **Session notes** — attach a note to any session
-- **Day notes** — a free-text note per day, saved automatically
-- All notes are searchable in exports
+Unlimited projects for clients, jobs or departments. Star one as the **default** and the timer uses it automatically. Delete a project and its sessions move to the default — nothing is lost.
 
-### 📊 Views
-| Tab | What you get |
-|-----|--------------|
-| **Timer** | Stopwatch + today's total and sessions |
-| **Day** | Daily log with date picker, day note, edit/delete sessions |
-| **Week** | Bar chart + per-day breakdown, navigate weeks |
-| **Month** | Real calendar grid — tap any day to see its details |
-| **Stats** | Totals, averages, day streak, per-project bars, highlights (best day, busiest weekday…) |
-| **Sync** | Projects, account, data export, setup help |
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-### 📤 Exports
-- **Hours (CSV)** — spreadsheet with date, project, start, end, duration, note
-- **Notes (CSV)** — all day notes and session notes
-- **Full Backup (JSON)** — everything, including projects and settings
+### 📝 Notes where they belong
 
-### 💾 Private cloud sync
-- Data lives in a private app-only folder in **your own Google Drive** (`appDataFolder`)
-- Invisible in the Drive UI, accessible only to this app
-- Sign in on another device → your hours are there
-- Works offline, syncs automatically when back online
+Attach a note to any **session**, and keep a free-text note for each **day** — saved as you type. Forgot to start the timer? Add or edit hours manually.
 
-### 📱💻 Responsive
-- Mobile-first design with bottom tab bar
-- Desktop layout: top navigation, side-by-side timer, wider content
+</td>
+<td width="50%" valign="top">
 
----
+### 📤 Take it with you
+
+Export **Hours (CSV)** for a spreadsheet or invoice, **Notes (CSV)** for your records, or a **Full Backup (JSON)** with everything, including projects and settings.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### 📱 One app, every screen
+
+Mobile-first with a thumb-friendly bottom tab bar; on desktop it widens into top navigation and a side-by-side timer. **Install it** to your home screen and it opens full-screen like a native app.
+
+</td>
+<td width="50%" valign="top">
+
+### 🔌 Offline first
+
+Everything works without a connection. Changes are kept on the device and sync automatically the moment you're back online.
+
+</td>
+</tr>
+</table>
+
+<br>
+
+## 📊 Six views, one tap apart
+
+<div align="center">
+  <img src="docs/readme/views.svg" alt="Week bar chart, month calendar and statistics views" width="100%">
+</div>
+
+<br>
+
+| | View | What you get |
+|:-:|:--|:--|
+| ◷ | **Timer** | The stopwatch, today's total and today's sessions |
+| 📅 | **Day** | Daily log with a date picker, day note, and edit / delete for each session |
+| 📊 | **Week** | Bar chart plus a per-day breakdown — step back and forth through weeks |
+| 🗓️ | **Month** | A real calendar grid — tap any day to open its details |
+| 📈 | **Stats** | Totals, averages, day streak, hours per project, and highlights like your best day and busiest weekday |
+| ⚙️ | **Account** | Projects, sync status, exports and install |
+
+Every view can be filtered by project.
+
+<br>
+
+## 🔐 Your data stays yours
+
+There is no backend and no database. The app is static files, and your hours live in **your own Google Drive**.
+
+- **One-tap Google sign-in** — redirect-based, no popups, no passwords. You stay signed in across refreshes and restarts.
+- **Private storage** — data is written to Drive's hidden `appDataFolder`. It doesn't appear in your Drive, and the app can't see any of your other files.
+- **Minimal permission** — the only scope requested is `drive.appdata`.
+- **One account, one dataset** — each Google account sees only its own hours. Signing out clears the local copy from the device.
+
+<br>
 
 ## 🛠️ How it works
 
-1. User taps **Sign in with Google** → redirected to Google → back to the app, signed in
-2. Access token is kept on the device (localStorage) for persistent sessions
-3. Every change is saved to `work-hours.json` in the user's Drive `appDataFolder`
-4. Sessions, projects, notes and settings all sync through that single file
+```mermaid
+flowchart LR
+    A["📱 Phone"] <--> S
+    B["💻 Laptop"] <--> S
+    S(["work-hours.json<br/>Drive appDataFolder"])
+    A -.- LA[("localStorage")]
+    B -.- LB[("localStorage")]
+```
 
-## 🔧 Google Cloud setup (one-time)
+1. **Sign in** — you're redirected to Google and back; the access token is kept on the device.
+2. **Work** — every change is saved locally first, so the app is instant and works offline.
+3. **Sync** — sessions, projects, notes and settings are pushed to a single `work-hours.json` file in your Drive.
+4. **Merge** — on other devices the newest edit of each item wins, and deletions are synced too, so nothing reappears.
 
-1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/)
-2. Enable the **Google Drive API** (APIs & Services → Library)
-3. Configure the **OAuth consent screen** (External type, app name, support email)
-4. Create an **OAuth 2.0 Client ID** (Web application):
-   - Authorized JavaScript origin: `https://office212.github.io`
-   - Authorized redirect URI: `https://office212.github.io/work-hours-tracker/`
-5. Publish the app to **Production** (no verification needed for the `drive.appdata` scope)
-6. Add a `privacy.html` page (required by Google for publishing)
-7. Embed the Client ID in `app.js` as `DEFAULT_CLIENT_ID`
+<br>
 
-## 📁 Project files
+## 🚀 Self-hosting
 
-| File | Purpose |
-|------|---------|
-| `index.html` | App structure (login gate, tabs, modals) |
-| `styles.css` | All styling, mobile + desktop |
-| `app.js` | Stopwatch, projects, notes, stats, Drive sync, auth |
-| `privacy.html` | Privacy policy (required by Google OAuth) |
+No build step and no dependencies — it's plain HTML, CSS and JavaScript.
 
-## 🚀 Hosting
+```bash
+git clone https://github.com/office212/work-hours-tracker.git
+cd work-hours-tracker
+python3 -m http.server 8000   # any static server works
+```
 
-Designed for GitHub Pages. Enable Pages on the `main` branch and it's live.
-Cache-busting: `index.html` references `styles.css?v=N` / `app.js?v=N` — bump `N` on every CSS/JS change.
+To publish, enable **GitHub Pages** on the `main` branch. After changing any cached file, bump the `CACHE` version in `sw.js` so installed copies pick up the update.
+
+<details>
+<summary><b>Google Cloud setup</b> — one time, needed only when hosting on your own domain</summary>
+
+<br>
+
+1. Create a project in the [Google Cloud Console](https://console.cloud.google.com/).
+2. Enable the **Google Drive API** (APIs & Services → Library).
+3. Configure the **OAuth consent screen** (External, app name, support email).
+4. Create an **OAuth 2.0 Client ID** of type *Web application*:
+   - Authorized JavaScript origin: `https://<you>.github.io`
+   - Authorized redirect URI: `https://<you>.github.io/work-hours-tracker/`
+5. Publish the app to **Production** — the `drive.appdata` scope needs no verification.
+6. Keep `privacy.html` published; Google requires a privacy policy.
+7. Set your Client ID as `DEFAULT_CLIENT_ID` at the top of `app.js`.
+
+</details>
+
+<details>
+<summary><b>Project structure</b></summary>
+
+<br>
+
+```
+work-hours-tracker/
+├── index.html      App shell — login gate, tabs, modals
+├── styles.css      All styling, mobile and desktop
+├── app.js          Stopwatch, projects, notes, stats, auth, Drive sync
+├── sw.js           Service worker — offline cache
+├── manifest.json   PWA manifest
+├── privacy.html    Privacy policy
+└── icons/          App icons
+```
+
+</details>
+
+<br>
+
+<div align="center">
+  <img src="icons/icon.svg" alt="" width="44">
+  <br>
+  <sub>Made for people who would rather do the work than log it.</sub>
+</div>
