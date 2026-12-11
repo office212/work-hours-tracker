@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Work Hours Tracker</title>
 <meta name="description" content="Beautiful work hours stopwatch with daily, weekly and monthly tracking, synced across all your devices.">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#F4F2ED" id="metaTheme">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('wh_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -18,7 +20,7 @@
 <!-- Login gate: no entry without Google sign-in -->
 <div class="login-gate" id="loginGate">
   <div class="login-card">
-    <div class="brand-mark login-mark">◷</div>
+    <div class="brand-mark login-mark"><svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14"/><path d="M15 6v9l6 4"/></svg></div>
     <h1>Work Hours</h1>
     <p class="muted">Sign in with Google to access your private hours tracker.</p>
     <div class="google-btn-wrap" id="googleBtnWrap">
@@ -34,7 +36,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">◷</div>
+      <div class="brand-mark"><svg class="logo" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14"/><path d="M15 6v9l6 4"/></svg></div>
       <div>
         <div class="brand-name">Work Hours</div>
         <div class="brand-sub" id="todayLabel"></div>
@@ -46,7 +48,7 @@
   <main>
     <!-- Install banner (only shows if app is not installed) -->
     <div class="install-banner hidden" id="installBanner">
-      <div class="install-banner-icon">📲</div>
+      <div class="install-banner-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10 18.5h4"/></svg></div>
       <div class="install-banner-text">
         <b>Install as an app</b>
         <span>Add Work Hours to your home screen for quick access</span>
@@ -58,10 +60,22 @@
     <!-- TIMER -->
     <section class="tab-page active" id="page-timer">
       <div class="card timer-card">
-        <div class="status-pill" id="statusPill">Ready</div>
-        <div class="timer-display" id="timerDisplay">00:00:00</div>
-        <div class="project-select-wrap">
-          <select id="timerProject" class="project-select"></select>
+        <div class="timer-top">
+          <div class="status-pill" id="statusPill">Ready</div>
+          <div class="project-select-wrap">
+            <select id="timerProject" class="project-select" aria-label="Project"></select>
+          </div>
+        </div>
+        <div class="dial" id="dial">
+          <div class="dial-halo"></div>
+          <div class="dial-ticks"></div>
+          <svg class="dial-arc" viewBox="0 0 264 264" aria-hidden="true"><circle class="arc-track" cx="132" cy="132" r="124"/><circle class="arc-fill" id="dialArc" cx="132" cy="132" r="124" stroke-dasharray="0 780"/></svg>
+          <div class="dial-sweep" id="dialSweep"><span></span></div>
+          <div class="dial-center">
+            <span class="dial-label">Elapsed</span>
+            <div class="timer-display" id="timerDisplay">00:00:00</div>
+            <span class="dial-goal" id="dialGoal"></span>
+          </div>
         </div>
         <div class="timer-sub" id="timerSub">Tap start to begin tracking</div>
         <div class="btn-row timer-controls">
@@ -71,15 +85,32 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card today-card">
         <div class="card-head">
           <h2>Today</h2>
           <div class="big-total"><span id="todayTotal">0 min</span></div>
         </div>
+        <div class="ribbon-wrap"><div class="ribbon" id="todayRibbon"></div><div class="ribbon-axis"><span>7a</span><span>9a</span><span>11a</span><span>1p</span><span>3p</span><span>5p</span><span>7p</span></div></div>
         <div class="session-list" id="todaySessions"></div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-soft" id="btnAddManual">+ Add Hours Manually</button>
         </div>
+      </div>
+
+      <!-- Desktop dashboard extras (Timer page, wide screens only) -->
+      <div class="dash">
+      <div class="card dash-card">
+        <div class="card-head"><h2>This Week</h2><div class="big-total"><span id="dashWeekTotal">0 min</span></div></div>
+        <div class="bar-chart stacked" id="dashWeekChart"></div>
+      </div>
+      <div class="card dash-card">
+        <div class="card-head"><h2 id="dashMonthLabel">This Month</h2><div class="big-total"><span id="dashMonthTotal">0 min</span></div></div>
+        <div class="heat-mini" id="dashMonthGrid"></div>
+      </div>
+      <div class="card dash-card">
+        <h2>Hours by Project</h2>
+        <div class="donut-row"><div class="donut" id="dashDonut"><span id="dashDonutTotal"></span></div><div class="legend col" id="dashLegend"></div></div>
+      </div>
       </div>
     </section>
 
@@ -97,6 +128,7 @@
           <div class="summary-num"><span id="dayTotal">0 min</span></div>
           <div class="summary-cap" id="dayCap"></div>
         </div>
+        <div class="ribbon-wrap"><div class="ribbon" id="dayRibbon"></div><div class="ribbon-axis"><span>7a</span><span>9a</span><span>11a</span><span>1p</span><span>3p</span><span>5p</span><span>7p</span></div></div>
         <div class="field day-note-field">
           <label>Day Note <span class="muted">(optional)</span></label>
           <textarea id="dayNote" rows="2" placeholder="Add a note for this day..."></textarea>
@@ -112,9 +144,9 @@
     <section class="tab-page" id="page-week">
       <div class="card">
         <div class="card-head">
-          <button class="btn btn-ghost btn-icon" id="weekPrev">‹</button>
+          <button class="btn btn-ghost btn-icon" id="weekPrev" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <h2 id="weekLabel">This Week</h2>
-          <button class="btn btn-ghost btn-icon" id="weekNext">›</button>
+          <button class="btn btn-ghost btn-icon" id="weekNext" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="filter-row">
           <select id="weekFilter" class="filter-select"></select>
@@ -123,7 +155,8 @@
           <div class="summary-num"><span id="weekTotal">0 min</span></div>
           <div class="summary-cap" id="weekCap"></div>
         </div>
-        <div class="bar-chart" id="weekChart"></div>
+        <div class="bar-chart stacked" id="weekChart"></div>
+        <div class="legend" id="weekLegend"></div>
         <div class="day-rows" id="weekRows"></div>
       </div>
     </section>
@@ -132,9 +165,9 @@
     <section class="tab-page" id="page-month">
       <div class="card">
         <div class="card-head">
-          <button class="btn btn-ghost btn-icon" id="monthPrev">‹</button>
+          <button class="btn btn-ghost btn-icon" id="monthPrev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
           <h2 id="monthLabel"></h2>
-          <button class="btn btn-ghost btn-icon" id="monthNext">›</button>
+          <button class="btn btn-ghost btn-icon" id="monthNext" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="filter-row">
           <select id="monthFilter" class="filter-select"></select>
@@ -144,6 +177,7 @@
           <div class="summary-cap" id="monthCap"></div>
         </div>
         <div class="cal-grid" id="calGrid"></div>
+        <div class="heat-legend"><span>Less</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>More</span></div>
       </div>
     </section>
 
@@ -154,11 +188,18 @@
           <h2>Statistics</h2>
           <select id="statsFilter" class="filter-select"></select>
         </div>
+        <div class="spark-wrap">
+          <svg class="spark" id="statSpark" viewBox="0 0 320 80" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="spark-axis"><span>12 weeks ago</span><span>this week</span></div>
+        </div>
         <div class="stat-grid" id="statGrid"></div>
       </div>
       <div class="card">
         <h2>Hours by Project</h2>
-        <div class="proj-bars" id="projBars"></div>
+        <div class="donut-row">
+          <div class="donut" id="statDonut"><span id="statDonutTotal"></span></div>
+          <div class="proj-bars" id="projBars"></div>
+        </div>
       </div>
       <div class="card">
         <h2>Highlights</h2>
@@ -168,6 +209,15 @@
 
     <!-- SETTINGS -->
     <section class="tab-page" id="page-settings">
+      <div class="card">
+        <h2>Appearance</h2>
+        <p class="muted">Light, dark, or follow your device setting.</p>
+        <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+          <button type="button" data-theme-choice="auto">Auto</button>
+          <button type="button" data-theme-choice="light">Light</button>
+          <button type="button" data-theme-choice="dark">Dark</button>
+        </div>
+      </div>
       <div class="card">
         <h2>Projects</h2>
         <p class="muted">Organize hours by project. Pick a default; you can change it anytime.</p>
@@ -179,7 +229,7 @@
       </div>
 
       <div class="card" id="installCard">
-        <h2>📲 Install as an App</h2>
+        <h2>Install as an App</h2>
         <p class="muted">Add Work Hours to your home screen. It opens full-screen, just like a real app.</p>
         <div class="btn-row" style="justify-content:flex-start">
           <button class="btn btn-primary" id="btnInstall">Install App</button>
@@ -223,12 +273,12 @@
   </main>
 
   <nav class="tabbar">
-    <button class="tab active" data-page="timer"><span class="tab-ico">◷</span><span>Timer</span></button>
-    <button class="tab" data-page="day"><span class="tab-ico">📅</span><span>Day</span></button>
-    <button class="tab" data-page="week"><span class="tab-ico">📊</span><span>Week</span></button>
-    <button class="tab" data-page="month"><span class="tab-ico">🗓️</span><span>Month</span></button>
-    <button class="tab" data-page="stats"><span class="tab-ico">📈</span><span>Stats</span></button>
-    <button class="tab" data-page="settings"><span class="tab-ico">⚙️</span><span>Account</span></button>
+    <button class="tab active" data-page="timer"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg></span><span>Timer</span></button>
+    <button class="tab" data-page="day"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 14h5"/></svg></span><span>Day</span></button>
+    <button class="tab" data-page="week"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M10 20V6M15 20v-7M20 20V9"/></svg></span><span>Week</span></button>
+    <button class="tab" data-page="month"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 10v11M15 10v11M4 15.5h16"/></svg></span><span>Month</span></button>
+    <button class="tab" data-page="stats"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-5 4 3 6-7"/></svg></span><span>Stats</span></button>
+    <button class="tab" data-page="settings"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg></span><span>Account</span></button>
   </nav>
 </div>
 

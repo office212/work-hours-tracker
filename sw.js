@@ -1,4 +1,4 @@
-const CACHE = 'work-hours-v6';
+const CACHE = 'work-hours-v7';
 const ASSETS = [
   './',
   './index.html',
