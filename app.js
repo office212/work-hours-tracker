@@ -121,6 +121,7 @@ function fillProjectSelect(sel, includeAll) {
 function refreshProjectUI() {
   fillProjectSelect($('timerProject'), false);
   $('timerProject').value = getTimerProjectId();
+  paintTimerProject();
   fillProjectSelect($('editProject'), false);
   fillProjectSelect($('dayFilter'), true);
   $('dayFilter').value = dayFilter;
@@ -924,11 +925,15 @@ function swTotalMs() {
   return swElapsed + (swState === 'running' ? Date.now() - swStart : 0);
 }
 
-function renderTimer() {
-  const t = fmtHMS(swTotalMs() / 1000);
+let lastDialSec = -1;
+function renderTimer(force) {
+  const ms = swTotalMs();
+  const t = fmtHMS(ms / 1000);
   $('timerDisplay').textContent = t;
   // Live elapsed time in the browser tab, like Google's stopwatch
   document.title = swState === 'idle' ? 'Work Hours Tracker' : t + ' · Work Hours';
+  const sec = Math.floor(ms / 1000);
+  if (force === true || sec !== lastDialSec) { lastDialSec = sec; renderDial(ms); updateLiveRibbon(); }
 }
 
 function tick() {
@@ -947,6 +952,8 @@ function setState(state) {
   toggle.textContent = state === 'running' ? 'Pause' : state === 'paused' ? 'Resume' : 'Start';
 
   pill.className = 'status-pill';
+  $('dial').classList.toggle('running', state === 'running');
+  $('dial').classList.toggle('paused', state === 'paused');
   if (state === 'running') {
     pill.classList.add('running'); pill.textContent = 'Running';
     sub.textContent = 'Tracking your time... (Space = pause)';
@@ -1010,13 +1017,14 @@ $('btnStop').onclick = async () => {
   drivePush();
 };
 
-$('timerProject').onchange = e => { timerProjectId = e.target.value; saveTimerState(); };
+$('timerProject').onchange = e => { timerProjectId = e.target.value; saveTimerState(); paintTimerProject(); };
 
 /* ---------- Sessions: list, edit, delete ---------- */
 function sessionRow(s) {
   const div = document.createElement('div');
   div.className = 'session';
   div.innerHTML =
+    '<span class="session-dot" style="background:' + projectColor(s.projectId) + '"></span>' +
     '<div class="session-time">' + fmtTime(s.start) + ' - ' + fmtTime(s.end) +
     '<span class="session-proj">' + escapeHtml(getProject(s.projectId).name) + '</span>' +
     (s.note ? '<small class="session-note">' + escapeHtml(s.note) + '</small>' : '') + '</div>' +
@@ -1050,6 +1058,7 @@ function renderToday() {
   const box = $('todaySessions');
   box.innerHTML = '';
   list.forEach(s => box.appendChild(sessionRow(s)));
+  renderRibbon($('todayRibbon'), list, key, true);
 }
 
 /* ---------- Edit / Add modal ---------- */
@@ -1158,6 +1167,7 @@ function renderDay() {
   const box = $('daySessions');
   box.innerHTML = '';
   list.forEach(s => box.appendChild(sessionRow(s)));
+  renderRibbon($('dayRibbon'), list, dayCursor, dayCursor === dateKey(new Date()));
 }
 $('dayPicker').onchange = e => {
   flushDayNote();
@@ -1212,17 +1222,8 @@ function renderWeek() {
   $('weekCap').textContent = worked + ' of 7 days worked' +
     (weekFilter !== 'all' ? ' · ' + getProject(weekFilter).name : '');
 
-  const chart = $('weekChart');
-  chart.innerHTML = '';
-  const dowNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  renderStackedWeek($('weekChart'), $('weekLegend'), days, weekFilter);
   const todayK = dateKey(new Date());
-  days.forEach((d, i) => {
-    const col = document.createElement('div');
-    col.className = 'bar-col' + (dateKey(d) === todayK ? ' today' : '');
-    const h = Math.max(3, Math.round((secs[i] / maxSec) * 100));
-    col.innerHTML = '<div class="bar" style="height:' + h + '%" title="' + fmtDur(secs[i]) + '"></div><div class="bar-lbl">' + dowNames[i] + '</div>';
-    chart.appendChild(col);
-  });
 
   const rows = $('weekRows');
   rows.innerHTML = '';
@@ -1286,7 +1287,7 @@ function renderMonth() {
     const k = y + '-' + pad(m + 1) + '-' + pad(d);
     const s = filteredSessions(sessionsFor(k), monthFilter).reduce((a, x) => a + x.seconds, 0);
     const cell = document.createElement('div');
-    cell.className = 'cal-day' + (s > 0 ? ' has-hours' : '') + (k === todayK ? ' today' : '');
+    cell.className = 'cal-day' + (s > 0 ? ' has-hours ' + heatLevel(s) : '') + (k === todayK ? ' today' : '');
     cell.innerHTML = '<div class="dnum">' + d + '</div>' +
       (s > 0 ? '<div class="dhrs">' + fmtDur(s) + '</div>' : '');
     if (s > 0) {
@@ -1382,11 +1383,14 @@ function renderStats() {
     row.className = 'proj-bar-row';
     const pct = Math.max(2, Math.round((sec / maxP) * 100));
     row.innerHTML =
-      '<div class="proj-bar-top"><span class="pname">' + escapeHtml(getProject(pid).name) + '</span>' +
+      '<div class="proj-bar-top"><span class="pname"><i class="pdot" style="background:' + projectColor(pid) + '"></i>' + escapeHtml(getProject(pid).name) + '</span>' +
       '<span class="phrs">' + fmtDur(sec) + '</span></div>' +
-      '<div class="proj-bar-track"><div class="proj-bar-fill" style="width:' + pct + '%"></div></div>';
+      '<div class="proj-bar-track"><div class="proj-bar-fill" style="width:' + pct + '%;background:' + projectColor(pid) + '"></div></div>';
     bars.appendChild(row);
   });
+
+  renderDonut($('statDonut'), $('statDonutTotal'), entries, totalSec);
+  renderSpark($('statSpark'), list);
 
   // highlights
   const hl = $('statHighlights');
@@ -1508,6 +1512,211 @@ $('btnClear').onclick = async () => {
   drivePush();
 };
 
+/* ---------- Visuals (display only: nothing here changes data) ---------- */
+const DAY_GOAL_SEC = 8 * 3600; // the dial's daily reference
+const ARC_LEN = 2 * Math.PI * 124;
+const PROJECT_COLORS = ['#E2591F', '#3157D5', '#CDBE9E', '#2F8F5B', '#8E4FB8', '#1D8A99', '#C2417A', '#7A746A'];
+
+// Stable color per project: its position in the full project list (deleted ones keep their slot)
+function projectColor(id) {
+  const i = (settings.projects || []).findIndex(p => p.id === id);
+  return PROJECT_COLORS[Math.max(0, i) % PROJECT_COLORS.length];
+}
+
+function projIndex(id) { return (settings.projects || []).findIndex(p => p.id === id); }
+
+function heatLevel(sec) {
+  const h = sec / 3600;
+  return h < 4 ? 'l1' : h < 6 ? 'l2' : h < 8 ? 'l3' : 'l4';
+}
+
+function renderDial(ms) {
+  const arc = $('dialArc');
+  if (!arc) return;
+  const done = totalFor(dateKey(new Date())) + (swState === 'idle' ? 0 : ms / 1000);
+  const frac = Math.min(1, done / DAY_GOAL_SEC);
+  arc.setAttribute('stroke-dasharray', (ARC_LEN * frac).toFixed(1) + ' ' + ARC_LEN.toFixed(1));
+  $('dialSweep').style.transform = 'rotate(' + (Math.floor(ms / 1000) * 6) + 'deg)';
+  $('dialGoal').textContent = fmtDur(done) + ' of 8h today';
+}
+
+/* Day timeline: 7 AM - 7 PM by default, widened to fit earlier/later sessions */
+function minuteOf(d) { return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; }
+function hourLabel(h) { h = h % 24; return (h % 12 || 12) + (h < 12 ? 'a' : 'p'); }
+const liveRibbons = new Map(); // today's ribbons (timer + day page): el -> { startMin, spanMin }
+function paintTimerProject() {
+  const sel = $('timerProject');
+  if (sel) sel.style.setProperty('--proj', projectColor(sel.value));
+}
+function renderRibbon(el, list, key, isToday) {
+  if (!el) return;
+  const spans = list.map(s => {
+    const st = new Date(s.start), en = new Date(s.end);
+    const a = minuteOf(st);
+    const b = dateKey(en) === key ? minuteOf(en) : 24 * 60; // crossed midnight: run to the end of the day
+    return { s, a, b: Math.max(b, a + 1) };
+  });
+  const nowMin = minuteOf(new Date());
+  let startH = 7, endH = 19;
+  spans.forEach(x => { startH = Math.min(startH, Math.floor(x.a / 60)); endH = Math.max(endH, Math.ceil(x.b / 60)); });
+  if (isToday) { startH = Math.min(startH, Math.floor(nowMin / 60)); endH = Math.max(endH, Math.ceil(nowMin / 60)); }
+  if ((endH - startH) % 2) endH < 24 ? endH++ : startH--;
+  const startMin = startH * 60, spanMin = (endH - startH) * 60;
+  const pct = m => Math.min(100, Math.max(0, (m - startMin) / spanMin * 100));
+  el.style.setProperty('--cols', String((endH - startH) / 2));
+  el.innerHTML = spans.map(x =>
+    '<span class="rib-block" title="' + escapeHtml(getProject(x.s.projectId).name) + ' · ' + fmtDur(x.s.seconds) + '" style="left:' +
+    pct(x.a).toFixed(2) + '%;width:' + Math.max(0.6, pct(x.b) - pct(x.a)).toFixed(2) + '%;background:' + projectColor(x.s.projectId) + '"></span>'
+  ).join('') + (isToday ? '<span class="rib-live"></span><span class="rib-now"></span>' : '');
+  const axis = el.nextElementSibling;
+  if (axis) {
+    let html = '';
+    for (let h = startH; h <= endH; h += 2) html += '<span>' + hourLabel(h) + '</span>';
+    axis.innerHTML = html;
+  }
+  if (isToday) { liveRibbons.set(el, { startMin, spanMin }); updateLiveRibbon(); }
+  else liveRibbons.delete(el);
+}
+function updateLiveRibbon() {
+  const now = new Date();
+  liveRibbons.forEach(({ startMin, spanMin }, el) => {
+    if (!el.isConnected) { liveRibbons.delete(el); return; }
+    const pct = m => Math.min(100, Math.max(0, (m - startMin) / spanMin * 100));
+    const nowEl = el.querySelector('.rib-now'), liveEl = el.querySelector('.rib-live');
+    if (nowEl) nowEl.style.left = pct(minuteOf(now)).toFixed(2) + '%';
+    if (!liveEl) return;
+    if (swState === 'idle' || !swFirstStart || dateKey(new Date(swFirstStart)) !== dateKey(now)) { liveEl.style.display = 'none'; return; }
+    const a = minuteOf(new Date(swFirstStart)), b = minuteOf(now);
+    liveEl.style.display = 'block';
+    liveEl.style.left = pct(a).toFixed(2) + '%';
+    liveEl.style.width = Math.max(0.6, pct(b) - pct(a)).toFixed(2) + '%';
+    liveEl.classList.toggle('paused', swState === 'paused');
+  });
+}
+
+/* Week chart: one stacked bar per day (by project), with the 8h reference line */
+function renderStackedWeek(chart, legend, days, filter) {
+  if (!chart) return;
+  const per = days.map(d => {
+    const by = {};
+    filteredSessions(sessionsFor(dateKey(d)), filter).forEach(x => { by[x.projectId] = (by[x.projectId] || 0) + x.seconds; });
+    return by;
+  });
+  const totals = per.map(by => Object.values(by).reduce((a, b) => a + b, 0));
+  const scale = Math.max(DAY_GOAL_SEC * 1.15, Math.max.apply(null, totals));
+  const dowNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const todayK = dateKey(new Date());
+  const used = {};
+  chart.innerHTML = '<div class="goal-line" style="bottom:' + (DAY_GOAL_SEC / scale * 100).toFixed(1) + '%"><span>8h</span></div>';
+  days.forEach((d, i) => {
+    const col = document.createElement('div');
+    col.className = 'bar-col' + (dateKey(d) === todayK ? ' today' : '');
+    const t = totals[i];
+    const segs = Object.entries(per[i]).sort((a, b) => projIndex(a[0]) - projIndex(b[0])).map(([pid, sec]) => {
+      used[pid] = true;
+      return '<span style="height:' + (sec / t * 100).toFixed(2) + '%;background:' + projectColor(pid) + '"></span>';
+    }).join('');
+    col.innerHTML = '<div class="bar' + (t ? '' : ' empty') + '" style="height:' + (t ? Math.max(2, t / scale * 100).toFixed(1) : 2) + '%" title="' + fmtDur(t) + '">' + segs + '</div><div class="bar-lbl">' + dowNames[i] + '</div>';
+    chart.appendChild(col);
+  });
+  if (legend) {
+    legend.innerHTML = getProjects().filter(p => used[p.id]).map(p =>
+      '<span><i style="background:' + projectColor(p.id) + '"></i>' + escapeHtml(p.name) + '</span>').join('');
+  }
+}
+
+function renderDonut(el, labelEl, entries, totalSec) {
+  if (!el) return;
+  let acc = 0;
+  const stops = [];
+  entries.forEach(([pid, sec]) => {
+    const a = acc / totalSec * 100, b = (acc + sec) / totalSec * 100;
+    stops.push(projectColor(pid) + ' ' + a.toFixed(2) + '% ' + Math.max(a, b - 0.6).toFixed(2) + '%', 'var(--card) ' + Math.max(a, b - 0.6).toFixed(2) + '% ' + b.toFixed(2) + '%');
+    acc += sec;
+  });
+  el.style.background = totalSec > 0 ? 'conic-gradient(' + stops.join(', ') + ')' : 'var(--track)';
+  if (labelEl) labelEl.textContent = Math.round(totalSec / 3600) + 'h';
+}
+
+/* Sparkline: hours per week for the last 12 weeks */
+function renderSpark(svg, list) {
+  if (!svg) return;
+  const ws = weekStart(new Date());
+  const weeks = new Array(12).fill(0);
+  list.forEach(x => {
+    const diff = Math.round((ws - weekStart(parseKey(x.date))) / (7 * 86400000));
+    if (diff >= 0 && diff < 12) weeks[11 - diff] += x.seconds / 3600;
+  });
+  const max = Math.max(1, Math.max.apply(null, weeks));
+  const pts = weeks.map((v, i) => [(i * 320 / 11), 72 - v / max * 64]);
+  const line = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  svg.innerHTML = '<polyline class="spark-area" points="0,80 ' + line + ' 320,80"/>' +
+    '<polyline class="spark-line" points="' + line + '"/>' +
+    '<circle class="spark-dot" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4"/>';
+}
+
+/* Desktop dashboard row on the Timer page (hidden on small screens by CSS) */
+function renderDash() {
+  if (!$('dashWeekChart')) return;
+  const ws = weekStart(new Date());
+  const days = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(ws); d.setDate(d.getDate() + i); days.push(d); }
+  renderStackedWeek($('dashWeekChart'), null, days, 'all');
+  $('dashWeekTotal').textContent = fmtDur(days.reduce((a, d) => a + totalFor(dateKey(d)), 0));
+  // month heatmap (current month)
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const daysIn = new Date(y, m + 1, 0).getDate(), firstDow = new Date(y, m, 1).getDay();
+  let html = '', monthSec = 0;
+  ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(n => { html += '<b>' + n + '</b>'; });
+  for (let i = 0; i < firstDow; i++) html += '<span class="pad"></span>';
+  const todayK = dateKey(now);
+  for (let d = 1; d <= daysIn; d++) {
+    const k = y + '-' + pad(m + 1) + '-' + pad(d);
+    const sec = totalFor(k); monthSec += sec;
+    html += '<span class="' + (sec ? heatLevel(sec) : 'l0') + (k === todayK ? ' today' : '') + '" title="' + k + ' · ' + (sec ? fmtDur(sec) : 'no hours') + '"></span>';
+  }
+  $('dashMonthGrid').innerHTML = html;
+  $('dashMonthLabel').textContent = now.toLocaleDateString('en-US', { month: 'long' });
+  $('dashMonthTotal').textContent = fmtDur(monthSec);
+  // projects, all time
+  const byProj = {};
+  activeSessions().forEach(x => { byProj[x.projectId] = (byProj[x.projectId] || 0) + x.seconds; });
+  const entries = Object.entries(byProj).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((a, e) => a + e[1], 0);
+  renderDonut($('dashDonut'), $('dashDonutTotal'), entries, total);
+  $('dashLegend').innerHTML = entries.map(([pid, sec]) =>
+    '<span><i style="background:' + projectColor(pid) + '"></i>' + escapeHtml(getProject(pid).name) +
+    '<b>' + (total ? Math.round(sec / total * 100) : 0) + '%</b></span>').join('') || '<span class="muted">No hours yet</span>';
+}
+
+/* ---------- Theme: Auto / Light / Dark (a device preference, not synced) ---------- */
+const LS_THEME = 'wh_theme';
+const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+function getThemeChoice() {
+  try { const t = localStorage.getItem(LS_THEME); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; }
+}
+function applyTheme() {
+  const choice = getThemeChoice();
+  if (choice === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
+  const dark = choice === 'dark' || (choice === 'auto' && !!darkMQ && darkMQ.matches);
+  const meta = $('metaTheme');
+  if (meta) meta.setAttribute('content', dark ? '#111113' : '#F4F2ED');
+  document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === choice)));
+}
+document.querySelectorAll('[data-theme-choice]').forEach(b => {
+  b.onclick = () => {
+    try {
+      if (b.dataset.themeChoice === 'auto') localStorage.removeItem(LS_THEME);
+      else localStorage.setItem(LS_THEME, b.dataset.themeChoice);
+    } catch (e) {}
+    applyTheme();
+  };
+});
+if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme);
+applyTheme();
+
 /* ---------- PWA install ---------- */
 let deferredPrompt = null;
 
@@ -1599,6 +1808,8 @@ function renderAll() {
   renderWeek();
   renderMonth();
   renderStats();
+  renderDash();
+  renderTimer(true);
 }
 
 $('todayLabel').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });

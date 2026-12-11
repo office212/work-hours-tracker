@@ -77,13 +77,27 @@ Your hours follow you to every device — and never leave your own Google accoun
 <br>
 <img src="docs/readme/icon-devices.svg" width="48" height="48" alt="">
 <h3>One app, every screen</h3>
-<p>Mobile-first with a thumb-friendly bottom tab bar; on desktop it widens into top navigation and a side-by-side timer. <b>Install it</b> to your home screen and it opens full-screen like a native app.</p>
+<p>Mobile-first with a thumb-friendly floating tab bar; on desktop it widens into top navigation and a side-by-side timer. <b>Install it</b> to your home screen and it opens full-screen like a native app.</p>
 </td>
 <td width="50%" valign="top">
 <br>
 <img src="docs/readme/icon-offline.svg" width="48" height="48" alt="">
 <h3>Offline first</h3>
 <p>Everything works without a connection. Changes are kept on the device and sync automatically the moment you're back online.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<br>
+<img src="docs/readme/icon-dial.svg" width="48" height="48" alt="">
+<h3>Your day at a glance</h3>
+<p>The timer sits in a watch-bezel <b>dial</b> that fills toward an 8-hour day, with a dot that sweeps with the seconds. Below it, a <b>day timeline</b> from 7 AM to 7 PM shows every session as a colored block, with a marker for now. Every time and number is set in tabular figures, so nothing jumps while it counts.</p>
+</td>
+<td width="50%" valign="top">
+<br>
+<img src="docs/readme/icon-theme.svg" width="48" height="48" alt="">
+<h3>Light, dark or auto</h3>
+<p>A warm paper look by day and a <b>dark mode</b> for late sessions. By default it follows your system setting; pick <b>Auto</b>, <b>Light</b> or <b>Dark</b> in the Account tab to choose for yourself. System fonts only, so it looks right offline too.</p>
 </td>
 </tr>
 </table>
@@ -99,7 +113,7 @@ Your hours follow you to every device — and never leave your own Google accoun
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/views-dark.svg">
-    <img src="docs/readme/views.svg" alt="Week bar chart, month calendar and statistics views" width="100%">
+    <img src="docs/readme/views.svg" alt="Timer dial with the day timeline, stacked week chart, month heatmap and statistics views" width="100%">
   </picture>
 </div>
 
@@ -107,12 +121,12 @@ Your hours follow you to every device — and never leave your own Google accoun
 
 <table>
 <tr><th align="left">View</th><th align="left">What you get</th></tr>
-<tr><td><b>Timer</b></td><td>The stopwatch, today's total and today's sessions</td></tr>
-<tr><td><b>Day</b></td><td>Daily log with a date picker, day note, and edit / delete for each session</td></tr>
-<tr><td><b>Week</b></td><td>Bar chart plus a per-day breakdown — step back and forth through weeks</td></tr>
-<tr><td><b>Month</b></td><td>A real calendar grid — tap any day to open its details</td></tr>
-<tr><td><b>Stats</b></td><td>Totals, averages, day streak, hours per project, and highlights like your best day and busiest weekday</td></tr>
-<tr><td><b>Account</b></td><td>Projects, sync status, exports and install</td></tr>
+<tr><td><b>Timer</b></td><td>The stopwatch in its dial, today's total, a 7 AM – 7 PM timeline and today's sessions</td></tr>
+<tr><td><b>Day</b></td><td>Daily log with a date picker, the day's timeline, day note, and edit / delete for each session</td></tr>
+<tr><td><b>Week</b></td><td>Bars stacked by project against a dashed 8 h goal line, plus a per-day breakdown — step back and forth through weeks</td></tr>
+<tr><td><b>Month</b></td><td>A real calendar grid as a heatmap — the more hours, the deeper the orange. Tap any day to open its details</td></tr>
+<tr><td><b>Stats</b></td><td>Totals, averages, day streak, a 12-week trend line, hours per project as a donut, and highlights like your best day and busiest weekday</td></tr>
+<tr><td><b>Account</b></td><td>Projects, sync status, appearance (Auto / Light / Dark), exports and install</td></tr>
 </table>
 
 Every view can be filtered by project.
@@ -208,7 +222,7 @@ To publish, enable **GitHub Pages** on the `main` branch. After changing any cac
 ```
 work-hours-tracker/
 ├── index.html      App shell — login gate, tabs, modals
-├── styles.css      All styling, mobile and desktop
+├── styles.css      All styling — mobile and desktop, light and dark
 ├── app.js          Stopwatch, projects, notes, stats, auth, Drive sync
 ├── sw.js           Service worker — offline cache
 ├── manifest.json   PWA manifest
