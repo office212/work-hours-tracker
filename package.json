@@ -1,0 +1,9 @@
+{
+  "name": "work-hours-tracker",
+  "private": true,
+  "description": "No-build PWA. These scripts only run the test suites; the app itself has no dependencies.",
+  "scripts": {
+    "test": "node --test tests/unit",
+    "test:e2e": "node tests/e2e/run.js"
+  }
+}
