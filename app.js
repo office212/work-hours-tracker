@@ -4,9 +4,56 @@
 /* Hardcoded OAuth Client ID (public by design, restricted to office212.github.io) */
 const DEFAULT_CLIENT_ID = '860448133334-4c5525pl6ok2k2mke3bgjrutmt104t0r.apps.googleusercontent.com';
 
-/* ---------- Storage ---------- */
+/* ---------- Storage keys ---------- */
+const LS_SESSIONS = 'wht_sessions_v1';
+const LS_SETTINGS = 'wht_settings_v1';
+const LS_TIMER = 'wht_timer_v1';
+const LS_TOKEN = 'wh_token';
+const LS_TOKEN_EXP = 'wh_token_exp';     // ms epoch when the access token expires
+const LS_SIGNED_IN = 'wh_signed_in';     // '1' once signed in; kept when the token expires
+const LS_DIRTY = 'wh_dirty';             // '1' while local changes have not reached the cloud
+const SS_OAUTH_STATE = 'wh_oauth_state'; // sessionStorage: anti-CSRF nonce for the OAuth redirect
+
+function loadSessions() {
+  try { return JSON.parse(localStorage.getItem(LS_SESSIONS)) || []; }
+  catch { return []; }
+}
+function saveSessions(s) { localStorage.setItem(LS_SESSIONS, JSON.stringify(s)); }
+
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; }
+  catch { return {}; }
+}
+function saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
+
+/* ---------- App state (declared up front so every function below can use it) ---------- */
+let sessions = loadSessions();
+let settings = loadSettings();
+
+let timerProjectId = null; // current selection on timer tab
+let dayFilter = 'all', weekFilter = 'all', monthFilter = 'all', statsFilter = 'all';
+
+// Stopwatch
+let swState = 'idle';
+let swStart = 0;
+let swElapsed = 0;
+let swFirstStart = 0; // actual wall-clock time of first Start (for correct start/end display)
+let rafId = null;
+
+// Day page
+let dayCursor = dateKey(new Date());
+let dayNoteTimer = null;      // debounce for the day note textarea
+let dayNotePendingDay = null; // day the pending note belongs to
+let dayNotePendingText = '';  // its text, captured at input time
+
+// Sync
+let gToken = null;
+let lastPushTime = null;
+let lastPullTime = null;
+let lastSyncError = null;
 
 function getClientId() {
+  // settings.clientId: legacy self-hosting override (no UI anymore, still honored)
   return settings.clientId || DEFAULT_CLIENT_ID;
 }
 
@@ -47,15 +94,12 @@ function migrateSessions() {
   if (changed) saveSessions(sessions);
 }
 
-let timerProjectId = null; // current selection on timer tab
 function getTimerProjectId() {
-  if (!timerProjectId || !getProject(timerProjectId)) {
+  if (!timerProjectId || !getProject(timerProjectId) || getProject(timerProjectId).id !== timerProjectId) {
     timerProjectId = getDefaultProjectId();
   }
   return timerProjectId;
 }
-
-let dayFilter = 'all', weekFilter = 'all', monthFilter = 'all';
 
 function fillProjectSelect(sel, includeAll) {
   const cur = sel.value;
@@ -94,23 +138,6 @@ function filteredSessions(list, filter) {
   if (!filter || filter === 'all') return active;
   return active.filter(s => s.projectId === filter);
 }
-const LS_SESSIONS = 'wht_sessions_v1';
-const LS_SETTINGS = 'wht_settings_v1';
-
-function loadSessions() {
-  try { return JSON.parse(localStorage.getItem(LS_SESSIONS)) || []; }
-  catch { return []; }
-}
-function saveSessions(s) { localStorage.setItem(LS_SESSIONS, JSON.stringify(s)); }
-
-function loadSettings() {
-  try { return JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; }
-  catch { return {}; }
-}
-function saveSettings(s) { localStorage.setItem(LS_SETTINGS, JSON.stringify(s)); }
-
-let sessions = loadSessions();
-let settings = loadSettings();
 
 /* ---------- Helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -178,16 +205,64 @@ function toast(msg) {
   t._h = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
+function errMsg(e) { return String((e && e.message) || e); }
+
+/* ---------- Day notes (strings in settings.dayNotes, timestamps in settings.dayNotesMeta) ---------- */
+function getDayNotes() {
+  if (!settings.dayNotes) { settings.dayNotes = {}; saveSettings(settings); }
+  return settings.dayNotes;
+}
+function getDayNotesMeta() {
+  if (!settings.dayNotesMeta) settings.dayNotesMeta = {};
+  return settings.dayNotesMeta;
+}
+// Store a note with a timestamp; '' is a (soft) deletion. Returns true if anything changed.
+function setDayNote(day, text, force) {
+  const notes = getDayNotes(), meta = getDayNotesMeta();
+  if (!force && (notes[day] || '') === text && (meta[day] || !text)) return false;
+  notes[day] = text;
+  meta[day] = text ? { updatedAt: new Date().toISOString() } : { updatedAt: new Date().toISOString(), deleted: true };
+  saveSettings(settings);
+  markDirty();
+  return true;
+}
+
+/* ---------- Local change tracking ---------- */
+let changeSeq = 0;
+function markDirty() {
+  changeSeq++;
+  try { localStorage.setItem(LS_DIRTY, '1'); } catch (e) {}
+}
+function isDirty() {
+  try { return localStorage.getItem(LS_DIRTY) === '1'; } catch (e) { return true; }
+}
+function hasLocalData() {
+  return sessions.length > 0 ||
+    Object.values(settings.dayNotes || {}).some(Boolean) ||
+    (settings.projects || []).some(p => p.id !== 'p_default');
+}
+
 /* ---------- Google Drive sync (private appDataFolder) ---------- */
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const DATA_FILENAME = 'work-hours.json';
-const LS_TOKEN = 'wh_token';
-let gToken = null;
-let driveFileId = null;
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 
-function saveToken(t) {
-  if (t) { try { localStorage.setItem(LS_TOKEN, t); } catch (e) {} }
-  else { try { localStorage.removeItem(LS_TOKEN); } catch (e) {} }
+function saveToken(t, expiresInSec) {
+  try {
+    if (t) {
+      localStorage.setItem(LS_TOKEN, t);
+      if (expiresInSec) localStorage.setItem(LS_TOKEN_EXP, String(Date.now() + expiresInSec * 1000));
+      else localStorage.removeItem(LS_TOKEN_EXP);
+      localStorage.setItem(LS_SIGNED_IN, '1');
+    } else {
+      localStorage.removeItem(LS_TOKEN);
+      localStorage.removeItem(LS_TOKEN_EXP);
+    }
+  } catch (e) {}
+}
+function tokenExpiry() {
+  try { return Number(localStorage.getItem(LS_TOKEN_EXP)) || 0; } catch (e) { return 0; }
 }
 
 function setSyncUI(state) {
@@ -212,103 +287,185 @@ function showApp() {
 function showGate() {
   $('mainApp').classList.add('hidden');
   $('loginGate').classList.remove('hidden');
-  // show client ID field only if not configured yet
-  const hasId = !!getClientId();
-  $('clientIdField').style.display = hasId ? 'none' : '';
-  $('googleBtnWrap').style.display = hasId ? '' : 'none';
 }
 
 const REDIRECT_URI = window.location.origin + window.location.pathname;
 
 // Direct OAuth redirect: plain page navigation, never a popup
 function startGoogleSignIn() {
+  flushDayNote(); // everything else is already in localStorage
+  const state = WHCore.newId('st');
+  try { sessionStorage.setItem(SS_OAUTH_STATE, state); } catch (e) {}
   const params = new URLSearchParams({
     client_id: getClientId(),
     redirect_uri: REDIRECT_URI,
     response_type: 'token',
     scope: DRIVE_SCOPE,
     prompt: 'select_account',
-    include_granted_scopes: 'true'
+    include_granted_scopes: 'true',
+    state
   });
   window.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
 }
 
-// Handle the redirect back from Google (token arrives in URL hash)
+// Handle the redirect back from Google (token arrives in URL hash). True if it took over the startup.
 function handleRedirectResult() {
   const hash = window.location.hash;
   if (!hash) return false;
   const params = new URLSearchParams(hash.substring(1));
+  if (!params.has('access_token') && !params.has('error')) return false;
   // clean the token out of the address bar
   try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+  let expected = null;
+  try { expected = sessionStorage.getItem(SS_OAUTH_STATE); sessionStorage.removeItem(SS_OAUTH_STATE); } catch (e) {}
   if (params.get('error')) {
     toast('Google sign-in was cancelled');
-    showGate();
-    return true;
+    return false;
   }
-  if (hash.indexOf('access_token=') === -1) return false;
   const token = params.get('access_token');
-  if (token) {
-    completeLogin(token);
-    return true;
+  if (!token) return false;
+  if (!expected || params.get('state') !== expected) {
+    // Not a response to a sign-in this tab started: refuse the token
+    console.warn('OAuth state mismatch, token rejected');
+    toast('Sign-in could not be verified, please sign in again');
+    return false;
   }
-  return false;
+  completeLogin(token, Number(params.get('expires_in')) || 3600);
+  return true;
+}
+
+function wasSignedIn() {
+  try { return !!(localStorage.getItem(LS_TOKEN) || localStorage.getItem(LS_SIGNED_IN) === '1'); }
+  catch (e) { return false; }
+}
+
+// Token gone or expired: keep the app and local data, offer Reconnect
+function setDisconnected(msg) {
+  gToken = null;
+  saveToken(null);
+  stopAutoSync();
+  clearTimeout(renewTimer);
+  setSyncUI('error');
+  lastSyncError = msg || 'Session expired. Tap "Reconnect" in the Account tab to resume sync.';
+  updateSyncStatus();
 }
 
 // Try to restore the previous session without asking the user to sign in again
 async function tryRestoreSession() {
   // 1. Coming back from Google redirect?
   if (handleRedirectResult()) return;
-  // 2. Saved token from a previous visit?
+  // 2. Signed in on a previous visit? Local data is always shown, token or not.
+  if (!wasSignedIn()) { showGate(); return; }
+  try { localStorage.setItem(LS_SIGNED_IN, '1'); } catch (e) {}
+  showApp();
+  renderAll();
   const saved = (() => { try { return localStorage.getItem(LS_TOKEN); } catch (e) { return null; } })();
-  if (!saved) { showGate(); return; }
+  const exp = tokenExpiry();
+  if (!saved || (exp && exp < Date.now() + 30000)) {
+    setDisconnected();
+    toast('Session expired, tap Reconnect in Account to sync');
+    silentRenew();
+    return;
+  }
   gToken = saved;
+  scheduleRenewal();
   setSyncUI('syncing');
-  try {
-    await drivePull();
-    setSyncUI('on');
-    showApp();
-    renderAll();
-    startAutoSync();
-  } catch (e) {
-    console.warn('Restore session failed', e);
-    const msg = String((e && e.message) || e);
-    if (msg.indexOf('401') !== -1 || msg.indexOf('Drive API 401') !== -1) {
-      // token genuinely expired: clear it, user signs in again
-      gToken = null;
-      saveToken(null);
-      setSyncUI('off');
-      showGate();
-      toast('Session expired, please sign in again');
-    } else {
-      // network or other transient error: show app with local data, stay "offline"
-      setSyncUI('error');
-      lastSyncError = 'Offline mode: ' + msg;
-      showApp();
-      renderAll();
-      updateSyncStatus();
-      toast('Offline: showing local data');
-    }
+  startAutoSync();
+  const r = await requestSync();
+  if (r.ok) setSyncUI('on');
+  else if (gToken) {
+    // network or other transient error: keep working with local data
+    setSyncUI('error');
+    lastSyncError = 'Offline mode: ' + r.error;
+    updateSyncStatus();
+    toast('Offline: showing local data');
+  } else {
+    toast('Session expired, tap Reconnect in Account to sync');
   }
 }
 
-async function completeLogin(token) {
+async function completeLogin(token, expiresInSec) {
   gToken = token;
-  saveToken(token);
-  setSyncUI('syncing');
-  try {
-    await drivePull();
-    setSyncUI('on');
-  } catch (e) {
-    console.warn('Drive pull failed', e);
-    setSyncUI('error');
-    lastSyncError = 'Sync failed: ' + e.message;
-  }
-  // Always show the app, even if sync failed (user can work locally)
+  saveToken(token, expiresInSec);
+  scheduleRenewal();
   showApp();
   renderAll();
+  setSyncUI('syncing');
+  startAutoSync();
+  // Pull + merge + push: changes made while disconnected are uploaded too
+  const r = await requestSync();
+  setSyncUI(r.ok ? 'on' : 'error');
+  if (!r.ok) lastSyncError = 'Sync failed: ' + r.error;
   updateSyncStatus();
-  if (gToken) startAutoSync();
   toast('Welcome back.');
+}
+
+/* ----- Silent token renewal (Google Identity Services token client) -----
+ * Best effort: if the GIS script cannot load, or the browser blocks it, nothing
+ * breaks; the user sees "Reconnect" and uses the redirect sign-in as before. */
+let renewTimer = null;
+let gisLoading = null;
+function loadGis() {
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve(true);
+  if (gisLoading) return gisLoading;
+  gisLoading = new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => resolve(!!(window.google && google.accounts && google.accounts.oauth2));
+    s.onerror = () => { gisLoading = null; resolve(false); };
+    document.head.appendChild(s);
+  });
+  return gisLoading;
+}
+
+let renewing = null;
+function silentRenew() {
+  if (renewing) return renewing;
+  renewing = (async () => {
+    if (!navigator.onLine) return false;
+    if (!(await loadGis())) return false;
+    return new Promise(resolve => {
+      let done = false;
+      const finish = v => { if (!done) { done = true; resolve(v); } };
+      try {
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: getClientId(),
+          scope: DRIVE_SCOPE,
+          prompt: '',
+          callback: resp => {
+            if (resp && resp.access_token && google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) {
+              acceptRenewedToken(resp.access_token, Number(resp.expires_in) || 3600);
+              finish(true);
+            } else finish(false);
+          },
+          error_callback: () => finish(false)
+        });
+        client.requestAccessToken({ prompt: '' });
+      } catch (e) { finish(false); }
+      setTimeout(() => finish(false), 20000);
+    });
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
+
+function acceptRenewedToken(token, expiresInSec) {
+  const wasOff = !gToken;
+  gToken = token;
+  saveToken(token, expiresInSec);
+  scheduleRenewal();
+  lastSyncError = null;
+  setSyncUI('on');
+  updateSyncStatus();
+  if (wasOff) { startAutoSync(); requestSync(); }
+}
+
+function scheduleRenewal() {
+  clearTimeout(renewTimer);
+  const exp = tokenExpiry();
+  if (!exp) return;
+  const wait = Math.max(5000, exp - Date.now() - 5 * 60 * 1000);
+  renewTimer = setTimeout(() => { silentRenew(); }, wait);
 }
 
 function initAuth() {
@@ -316,33 +473,17 @@ function initAuth() {
 }
 
 // Single sign-in button: direct redirect to Google, no popup ever
-$('btnGoogleSignin').onclick = () => {
-  if (!getClientId()) { toast('Still loading, try again in a moment'); return; }
-  startGoogleSignIn();
-};
-
-$('btnSaveClientId').onclick = () => {
-  const cid = $('clientIdInput').value.trim();
-  if (!cid) { toast('Enter your Google OAuth Client ID first'); return; }
-  settings.clientId = cid;
-  saveSettings(settings);
-  $('clientIdField').style.display = 'none';
-  $('googleBtnWrap').style.display = '';
-  toast('Saved. Now sign in with Google.');
-};
+$('btnGoogleSignin').onclick = () => startGoogleSignIn();
 
 $('btnReconnect').onclick = () => {
   startGoogleSignIn();
 };
 
-$('btnGoogleOut').onclick = async () => {
-  if (gToken) {
-    try { await fetch('https://oauth2.googleapis.com/revoke?token=' + gToken, { method: 'POST' }); } catch (e) {}
-  }
+function wipeLocalData() {
   gToken = null;
   saveToken(null);
-  driveFileId = null;
   stopAutoSync();
+  clearTimeout(renewTimer);
   // Privacy: clear local data so another account on this browser doesn't see it
   sessions = [];
   settings = {};
@@ -350,10 +491,43 @@ $('btnGoogleOut').onclick = async () => {
     localStorage.removeItem(LS_SESSIONS);
     localStorage.removeItem(LS_SETTINGS);
     localStorage.removeItem(LS_TIMER);
+    localStorage.removeItem(LS_SIGNED_IN);
+    localStorage.removeItem(LS_DIRTY);
   } catch (e) {}
   timerProjectId = null;
   swState = 'idle'; swStart = 0; swElapsed = 0; swFirstStart = 0;
   if (rafId) cancelAnimationFrame(rafId);
+  document.title = 'Work Hours Tracker';
+}
+
+$('btnGoogleOut').onclick = async () => {
+  flushDayNote();
+  // Upload first. Local data is only wiped once it is safely in the cloud,
+  // or the user explicitly accepts losing it.
+  let synced = false, why = '';
+  if (gToken) {
+    toast('Saving to Google Drive...');
+    const r = await requestSync();
+    synced = r.ok && !isDirty();
+    why = r.ok ? 'new changes were made meanwhile' : r.error;
+  } else {
+    why = 'sync is disconnected';
+  }
+  if (!synced && hasLocalData()) {
+    const ok = confirm('Your latest changes could not be saved to Google Drive (' + why + ').\n\n' +
+      'Signing out deletes them from this device for good. To keep them, press Cancel, then Reconnect or export a Full Backup.\n\n' +
+      'Sign out and delete unsaved data anyway?');
+    if (!ok) { toast('Sign out cancelled, your data is kept'); return; }
+  }
+  if (swState !== 'idle' && !confirm('The running timer (' + fmtHMS(swTotalMs() / 1000) + ') will be discarded. Sign out anyway?')) {
+    toast('Sign out cancelled, your data is kept');
+    return;
+  }
+  const token = gToken;
+  wipeLocalData();
+  if (token) {
+    try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(token), { method: 'POST' }); } catch (e) {}
+  }
   setSyncUI('off');
   showGate();
   toast('Signed out');
@@ -364,120 +538,210 @@ async function dFetch(url, opts, rawText) {
   opts.headers = Object.assign({}, opts.headers, { Authorization: 'Bearer ' + gToken });
   const r = await fetch(url, opts);
   if (r.status === 401) {
-    // token expired mid-session: don't lock the app, just mark sync as disconnected
-    // user keeps working locally; they can reconnect from the Account tab
-    gToken = null;
-    saveToken(null);
-    stopAutoSync();
-    setSyncUI('error');
-    lastSyncError = 'Session expired. Tap "Reconnect" in the Account tab to resume sync.';
-    updateSyncStatus();
+    // token expired mid-session: don't lock the app, just mark sync as disconnected;
+    // user keeps working locally and can reconnect from the Account tab
+    setDisconnected();
     toast('Sync disconnected, please reconnect in Account tab');
+    silentRenew();
   }
-  if (!r.ok) throw new Error('Drive API ' + r.status);
+  if (!r.ok) {
+    const err = new Error('Drive API ' + r.status);
+    err.status = r.status;
+    throw err;
+  }
   if (rawText) return r.text();
   const ct = r.headers.get('content-type') || '';
   return ct.includes('json') ? r.json() : r.text();
 }
 
-async function drivePull() {
-  if (!gToken) { dbg('pull: no token'); return; }
-  if (drivePull._busy) { dbg('pull: already in progress, skipping'); return; }
-  drivePull._busy = true;
-  try {
-    await drivePullInner();
-  } finally {
-    drivePull._busy = false;
-  }
+/* ----- Sync engine -----
+ * One sync = read every cloud copy, merge them with local data (WHCore.mergeDocs:
+ * union by id, newest updatedAt wins, soft deletes kept), save the result locally,
+ * and upload it only if the cloud differs. The upload is always a superset of what
+ * was read, and is re-checked against the file's version right before writing, so
+ * a stale device can never remove another device's data. Cloud files are never
+ * deleted: unreadable or duplicate copies are renamed and kept as backups. */
+
+function localDoc() {
+  getProjects();
+  return {
+    sessions,
+    projects: settings.projects,
+    defaultProjectId: settings.defaultProjectId,
+    defaultProjectUpdatedAt: settings.defaultProjectUpdatedAt,
+    dayNotes: getDayNotes(),
+    dayNotesMeta: getDayNotesMeta()
+  };
 }
 
-async function drivePullInner() {
-  dbg('pull: querying Drive...');
-  // find existing data file (most recently modified first, in case of duplicates)
-  const q = encodeURIComponent("'" + 'appDataFolder' + "' in parents and name='" + DATA_FILENAME + "' and trashed=false");
-  const list = await dFetch('https://www.googleapis.com/drive/v3/files?q=' + q + '&spaces=appDataFolder&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)');
-  dbg('pull: found ' + (list.files ? list.files.length : 0) + ' files');
-  if (list.files && list.files.length) {
-    driveFileId = list.files[0].id;
-    dbg('pull: fileId=' + driveFileId);
-    // Fetch as raw text so JSON parse errors land in our try block below
-    // (dFetch would otherwise throw inside r.json() before we can handle it)
-    const text = await dFetch('https://www.googleapis.com/drive/v3/files/' + driveFileId + '?alt=media', null, true);
-    dbg('pull: downloaded ' + text.length + ' chars');
-    let cloud;
-    try {
-      cloud = JSON.parse(text);
-    } catch (e) {
-      console.warn('Parse cloud data failed', e);
-      lastSyncError = 'Download parse failed';
-      // Only delete on genuine JSON parse failure (corrupt file), not on other errors.
-      // The next push will recreate it from local data.
-      try {
-        await dFetch('https://www.googleapis.com/drive/v3/files/' + driveFileId, { method: 'DELETE' });
-        console.warn('Deleted corrupt cloud file');
-      } catch (delErr) { console.warn('Could not delete corrupt file', delErr); }
-      driveFileId = null;
-      updateSyncStatus();
-      return;
+function backupName(kind) {
+  return 'work-hours.' + kind + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+}
+
+async function renameCloudFile(id, name) {
+  await dFetch(DRIVE + '/' + id, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+}
+
+// Read all cloud copies. Throws on any network/API error (then nothing is uploaded).
+async function readCloud() {
+  const q = encodeURIComponent("'appDataFolder' in parents and name='" + DATA_FILENAME + "' and trashed=false");
+  const list = await dFetch(DRIVE + '?q=' + q + '&spaces=appDataFolder&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime,version)');
+  const files = [];
+  for (const f of (list && list.files) || []) {
+    const text = await dFetch(DRIVE + '/' + f.id + '?alt=media', null, true);
+    let doc = null;
+    try { doc = JSON.parse(text); } catch (e) {}
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
+      // Unreadable: keep it as a backup under another name, never delete it
+      console.warn('Cloud file ' + f.id + ' is unreadable, moving it aside');
+      await renameCloudFile(f.id, backupName('unreadable'));
+      toast('A damaged cloud file was kept aside as a backup');
+      continue;
     }
-    dbg('pull: cloud has ' + (cloud.sessions ? cloud.sessions.length : 0) + ' sessions, ' + (cloud.projects ? cloud.projects.length : 0) + ' projects');
-    if (Array.isArray(cloud.sessions)) {
-        // merge sessions: cloud wins on conflict by updatedAt
-        const byId = {};
-        sessions.forEach(s => byId[s.id] = s);
-        cloud.sessions.forEach(s => {
-          const local = byId[s.id];
-          if (!local || (s.updatedAt && local.updatedAt && s.updatedAt > local.updatedAt) || !local.updatedAt) {
-            byId[s.id] = s;
-          }
-        });
-        sessions = Object.values(byId).sort((a, b) => a.start.localeCompare(b.start));
-        saveSessions(sessions);
-        // merge projects and day notes (respect soft deletes via updatedAt)
-        if (Array.isArray(cloud.projects) && cloud.projects.length) {
-          const byId = {};
-          settings.projects.forEach(p => byId[p.id] = p);
-          cloud.projects.forEach(p => {
-            const local = byId[p.id];
-            if (!local || (p.updatedAt && local.updatedAt && p.updatedAt > local.updatedAt) || !local.updatedAt) {
-              byId[p.id] = p;
-            }
-          });
-          settings.projects = Object.values(byId);
-          if (cloud.defaultProjectId && cloud.defaultProjectId !== settings.defaultProjectId) {
-            settings.defaultProjectId = cloud.defaultProjectId;
-            // reset timer selection so it follows the new default
-            timerProjectId = cloud.defaultProjectId;
-          }
-        }
-        if (cloud.dayNotes && typeof cloud.dayNotes === 'object') {
-          settings.dayNotes = Object.assign({}, getDayNotes(), cloud.dayNotes);
-        }
-        saveSettings(settings);
-        migrateSessions();
-        refreshProjectUI();
-        renderAll();
-        lastPullTime = Date.now();
-        lastSyncError = null;
-      }
-  } else {
-    // no cloud file yet
-    lastPullTime = Date.now();
+    files.push({ id: f.id, version: f.version, doc });
   }
-  updateSyncStatus();
+  return files; // newest first
+}
+
+// Merge cloud data into local state; returns true if local data changed
+function applyCloud(cloudDoc) {
+  flushDayNote(true);
+  const before = localDoc();
+  const m = WHCore.mergeDocs(before, cloudDoc);
+  if (WHCore.docsEqual(m, before)) return false;
+  const oldDefault = settings.defaultProjectId;
+  sessions = m.sessions;
+  saveSessions(sessions);
+  settings.projects = m.projects;
+  if (m.defaultProjectId) settings.defaultProjectId = m.defaultProjectId;
+  if (m.defaultProjectUpdatedAt) settings.defaultProjectUpdatedAt = m.defaultProjectUpdatedAt;
+  settings.dayNotes = m.dayNotes;
+  settings.dayNotesMeta = m.dayNotesMeta;
+  saveSettings(settings);
+  // A running/paused timer keeps its project. When idle, the selection follows
+  // the new default only if it was on the old default.
+  if (settings.defaultProjectId !== oldDefault && swState === 'idle' &&
+      (!timerProjectId || timerProjectId === oldDefault)) {
+    timerProjectId = settings.defaultProjectId;
+  }
+  migrateSessions();
+  refreshProjectUI();
+  renderAll();
+  return true;
+}
+
+function hasSyncableData(doc) {
+  return (doc.sessions || []).length > 0 ||
+    Object.keys(doc.dayNotes || {}).length > 0 ||
+    (doc.projects || []).some(p => p.id !== 'p_default' || p.updatedAt);
+}
+
+async function uploadDoc(fileId, doc) {
+  const payload = JSON.stringify(Object.assign({}, doc, { exportedAt: new Date().toISOString() }));
+  if (fileId) {
+    // Update existing file: simple media upload (just the JSON)
+    const j = await dFetch(DRIVE_UPLOAD + '/' + fileId + '?uploadType=media', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: payload
+    });
+    return (j && j.id) || fileId;
+  }
+  // Create new file: multipart with metadata
+  const metadata = { name: DATA_FILENAME, parents: ['appDataFolder'], mimeType: 'application/json' };
+  const boundary = 'wht' + Date.now();
+  const body =
+    '--' + boundary + '\r\n' +
+    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+    JSON.stringify(metadata) + '\r\n' +
+    '--' + boundary + '\r\n' +
+    'Content-Type: application/json\r\n\r\n' +
+    payload + '\r\n' +
+    '--' + boundary + '--';
+  const j = await dFetch(DRIVE_UPLOAD + '?uploadType=multipart', {
+    method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }, body
+  });
+  return j && j.id;
+}
+
+// Every id the cloud had must still be in what we upload (belt and braces over the merge)
+function assertSuperset(next, prev) {
+  const ids = arr => new Set((arr || []).filter(x => x && x.id != null).map(x => x.id));
+  const n = ids(next.sessions), np = ids(next.projects);
+  for (const id of ids(prev.sessions)) if (!n.has(id)) throw new Error('Safety check: upload would drop session ' + id);
+  for (const id of ids(prev.projects)) if (!np.has(id)) throw new Error('Safety check: upload would drop project ' + id);
+}
+
+async function doSync() {
+  if (!gToken) return { ok: false, error: 'Not signed in' };
+  flushDayNote(true);
+  const seqAtStart = changeSeq;
+  const finishOk = () => {
+    if (changeSeq === seqAtStart) { try { localStorage.removeItem(LS_DIRTY); } catch (e) {} }
+    return { ok: true };
+  };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let files;
+    try { files = await readCloud(); }
+    catch (e) { if (e.status === 404) continue; throw e; } // a file vanished mid-read: read again
+    const cloudMerged = WHCore.mergeAll(files.map(f => f.doc));
+    applyCloud(cloudMerged);
+    lastPullTime = Date.now();
+    const primary = files[0] || null;
+    let doc = localDoc();
+    if (primary && files.length === 1 && WHCore.docsEqual(doc, primary.doc)) return finishOk(); // cloud already up to date
+    if (!primary && !hasSyncableData(doc)) return finishOk(); // nothing anywhere yet
+    if (primary) {
+      // Re-check right before writing: if another device wrote meanwhile, read again
+      const meta = await dFetch(DRIVE + '/' + primary.id + '?fields=version');
+      if (String(meta.version) !== String(primary.version)) continue;
+    }
+    doc = localDoc(); // include anything changed during the awaits
+    assertSuperset(doc, cloudMerged);
+    await uploadDoc(primary && primary.id, doc);
+    lastPushTime = Date.now();
+    // Duplicates are now merged into the primary file: keep them aside as backups
+    for (const f of files.slice(1)) {
+      try { await renameCloudFile(f.id, backupName('merged')); } catch (e) { console.warn('Could not rename duplicate', e); }
+    }
+    return finishOk();
+  }
+  return { ok: false, error: 'cloud data kept changing, will retry' };
+}
+
+// Serialized sync: at most one runs; a request made while one runs gets a fresh
+// run right after it (so "Sync Now" never silently skips). Background triggers
+// (timer, focus) just join the running one.
+let syncRunning = null, syncQueued = null;
+function runSync() {
+  syncRunning = doSync()
+    .catch(e => { console.warn('Sync failed', e); return { ok: false, error: errMsg(e) }; })
+    .then(r => {
+      syncRunning = null;
+      lastSyncError = r.ok ? null : 'Sync failed: ' + r.error;
+      updateSyncStatus();
+      return r;
+    });
+  return syncRunning;
+}
+function requestSync(opts) {
+  if (!gToken) return Promise.resolve({ ok: false, error: 'not connected' });
+  if (syncRunning) {
+    if (opts && opts.background) return syncRunning;
+    if (!syncQueued) {
+      syncQueued = syncRunning.then(() => {
+        syncQueued = null;
+        return gToken ? runSync() : { ok: false, error: 'not connected' };
+      });
+    }
+    return syncQueued;
+  }
+  return runSync();
 }
 
 let pushTimer = null;
-let lastPushTime = null;
-let lastPullTime = null;
-let lastSyncError = null;
-let debugLog = [];
-
-function dbg(msg) {
-  // debug logging disabled in production; kept as no-op for future troubleshooting
-  // const t = new Date().toLocaleTimeString();
-  // debugLog.push('[' + t + '] ' + msg);
-}
 
 function updateSyncStatus() {
   const el = $('syncStatus');
@@ -488,143 +752,47 @@ function updateSyncStatus() {
     'Local projects: <b>' + getProjects().length + '</b> (' + getProjects().map(p => escapeHtml(p.name)).join(', ') + ')<br>' +
     'Last upload: <b>' + fmt(lastPushTime) + '</b><br>' +
     'Last download: <b>' + fmt(lastPullTime) + '</b>' +
-    (lastSyncError ? '<br><span style="color:var(--danger)">Error: ' + escapeHtml(lastSyncError) + '</span>' : '') +
-    (driveFileId ? '<br>Cloud file: <b>found</b>' : '<br>Cloud file: <b>not found yet</b>');
+    (lastSyncError ? '<br><span style="color:var(--danger)">Error: ' + escapeHtml(lastSyncError) + '</span>' : '');
   // Show Reconnect button when not signed in (token expired)
   const recon = $('btnReconnect');
   if (recon) recon.style.display = gToken ? 'none' : '';
 }
 
+// Called after every local change
 function drivePush() {
+  markDirty();
   if (!gToken) return;
-  // debounce: batch rapid changes into one upload
+  // debounce: batch rapid changes into one sync
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(uploadNow, 1500);
+  pushTimer = setTimeout(() => requestSync(), 1500);
 }
 
 // Periodic background sync: pull changes from other devices
 let syncInterval = null;
 function startAutoSync() {
   stopAutoSync();
-  // pull every 30 seconds while signed in
-  syncInterval = setInterval(async () => {
+  // sync every 30 seconds while signed in
+  syncInterval = setInterval(() => {
     if (!gToken || document.hidden) return;
-    try { await drivePull(); } catch (e) { console.warn('Auto-sync pull failed', e); }
+    requestSync({ background: true });
   }, 30000);
 }
 function stopAutoSync() {
   if (syncInterval) { clearInterval(syncInterval); syncInterval = null; }
 }
-// pull when tab becomes visible or window regains focus
-document.addEventListener('visibilitychange', async () => {
-  if (!document.hidden && gToken) {
-    try { await drivePull(); } catch (e) {}
-  }
+// sync when tab becomes visible, window regains focus, or the network comes back
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && gToken) requestSync({ background: true });
 });
-window.addEventListener('focus', async () => {
-  if (gToken) {
-    try { await drivePull(); } catch (e) {}
-  }
-});
-
-async function uploadNow() {
-  if (!gToken) return;
-  if (uploadNow._busy) { dbg('push: already in progress, skipping'); return; }
-  uploadNow._busy = true;
-  try {
-    await uploadNowInner();
-  } finally {
-    uploadNow._busy = false;
-  }
-}
-
-async function uploadNowInner() {
-  // One upload attempt: PATCH the known cloud file, or create it when unknown.
-  const attemptUpload = async () => {
-    const payload = JSON.stringify({
-      sessions,
-      projects: settings.projects,
-      defaultProjectId: getDefaultProjectId(),
-      dayNotes: getDayNotes(),
-      exportedAt: new Date().toISOString()
-    });
-    let url, method, headers, body;
-    if (driveFileId) {
-      // Update existing file: simple media upload (just the JSON)
-      url = 'https://www.googleapis.com/upload/drive/v3/files/' + driveFileId + '?uploadType=media';
-      method = 'PATCH';
-      headers = {
-        Authorization: 'Bearer ' + gToken,
-        'Content-Type': 'application/json'
-      };
-      body = payload;
-    } else {
-      // Create new file: multipart with metadata
-      const metadata = { name: DATA_FILENAME, parents: ['appDataFolder'], mimeType: 'application/json' };
-      const boundary = 'wht' + Date.now();
-      body =
-        '--' + boundary + '\r\n' +
-        'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-        JSON.stringify(metadata) + '\r\n' +
-        '--' + boundary + '\r\n' +
-        'Content-Type: application/json\r\n\r\n' +
-        payload + '\r\n' +
-        '--' + boundary + '--';
-      url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-      method = 'POST';
-      headers = {
-        Authorization: 'Bearer ' + gToken,
-        'Content-Type': 'multipart/related; boundary=' + boundary
-      };
-    }
-    const r = await fetch(url, { method, headers, body });
-    dbg('push: ' + method + ' -> ' + r.status);
-    if (!r.ok) {
-      const errText = await r.text().catch(() => '');
-      throw new Error('Upload ' + r.status + ' ' + errText.substring(0, 100));
-    }
-    const j = await r.json();
-    driveFileId = j.id;
-    dbg('push: OK fileId=' + driveFileId);
-  };
-  try {
-    try {
-      await attemptUpload();
-    } catch (e) {
-      // The cloud file may have been deleted on another device (e.g. the
-      // corrupt-file cleanup): the cached id is stale, so drop it and create
-      // a fresh file instead of failing every upload forever.
-      if (driveFileId && String((e && e.message) || e).indexOf('404') !== -1) {
-        driveFileId = null;
-        await attemptUpload();
-      } else {
-        throw e;
-      }
-    }
-    lastPushTime = Date.now();
-    lastSyncError = null;
-  } catch (e) {
-    console.warn('Drive push failed', e);
-    lastSyncError = 'Upload failed: ' + e.message;
-  }
-  updateSyncStatus();
-}
+window.addEventListener('focus', () => { if (gToken) requestSync({ background: true }); });
+window.addEventListener('online', () => { if (gToken) requestSync({ background: true }); });
 
 $('btnSyncNow').onclick = async () => {
-  if (!gToken) { toast('Not signed in'); return; }
+  if (!gToken) { toast('Not signed in. Tap Reconnect to sync.'); return; }
   toast('Syncing...');
-  try {
-    // Pull FIRST to get latest cloud data, then push merged result.
-    // (Pushing first would overwrite cloud with stale local data.)
-    await drivePull();
-    lastPullTime = Date.now();
-    await uploadNow();
-    lastSyncError = null;
-    toast('Sync complete: ' + activeSessions().length + ' sessions, ' + getProjects().length + ' projects');
-  } catch (e) {
-    lastSyncError = e.message;
-    toast('Sync failed: ' + e.message);
-  }
+  const r = await requestSync();
+  if (r.ok) toast('Sync complete: ' + activeSessions().length + ' sessions, ' + getProjects().length + ' projects');
+  else toast('Sync failed: ' + r.error);
   updateSyncStatus();
   renderAll();
 };
@@ -651,6 +819,7 @@ function renderProjectList() {
       bDef.className = 'primary'; bDef.textContent = 'Set default';
       bDef.onclick = () => {
         settings.defaultProjectId = p.id;
+        settings.defaultProjectUpdatedAt = new Date().toISOString();
         saveSettings(settings);
         timerProjectId = p.id;
         refreshProjectUI(); renderAll();
@@ -688,13 +857,14 @@ function deleteProject(id) {
   // Soft delete: mark as deleted so sync propagates the deletion
   const proj = settings.projects.find(x => x.id === id);
   if (proj) { proj.deleted = true; proj.updatedAt = new Date().toISOString(); }
+  if (settings.defaultProjectId !== defId) settings.defaultProjectUpdatedAt = new Date().toISOString();
   settings.defaultProjectId = defId;
   if (timerProjectId === id) timerProjectId = defId;
   // reset any filters pointing at the deleted project
   if (dayFilter === id) dayFilter = 'all';
   if (weekFilter === id) weekFilter = 'all';
   if (monthFilter === id) monthFilter = 'all';
-  if (typeof statsFilter !== 'undefined' && statsFilter === id) statsFilter = 'all';
+  if (statsFilter === id) statsFilter = 'all';
   saveSettings(settings); saveSessions(sessions);
   refreshProjectUI(); renderAll();
   toast('Project deleted');
@@ -707,7 +877,7 @@ $('btnAddProject').onclick = () => {
   if (getProjects().some(p => p.name.toLowerCase() === name.toLowerCase())) {
     toast('A project with this name already exists'); return;
   }
-  const p = { id: 'p' + Date.now(), name };
+  const p = { id: WHCore.newId('p'), name, updatedAt: new Date().toISOString() };
   settings.projects.push(p);
   saveSettings(settings);
   $('newProjectName').value = '';
@@ -718,12 +888,6 @@ $('btnAddProject').onclick = () => {
 $('newProjectName').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnAddProject').click(); });
 
 /* ---------- Stopwatch ---------- */
-let swState = 'idle';
-let swStart = 0;
-let swElapsed = 0;
-let swFirstStart = 0; // actual wall-clock time of first Start (for correct start/end display)
-let rafId = null;
-const LS_TIMER = 'wht_timer_v1';
 
 function saveTimerState() {
   try {
@@ -830,7 +994,7 @@ $('btnStop').onclick = async () => {
   // Use actual first start time (not end - duration) so pauses don't shift it
   const start = new Date(swFirstStart || (end.getTime() - totalMs));
   const session = {
-    id: 's' + Date.now(),
+    id: WHCore.newId('s'),
     date: dateKey(start),
     start: start.toISOString(),
     end: end.toISOString(),
@@ -846,7 +1010,7 @@ $('btnStop').onclick = async () => {
   drivePush();
 };
 
-$('timerProject').onchange = e => { timerProjectId = e.target.value; };
+$('timerProject').onchange = e => { timerProjectId = e.target.value; saveTimerState(); };
 
 /* ---------- Sessions: list, edit, delete ---------- */
 function sessionRow(s) {
@@ -865,9 +1029,12 @@ function sessionRow(s) {
   div.querySelector('.session-del').onclick = e => {
     e.stopPropagation();
     if (!confirm('Delete this session?')) return;
-    // Soft delete: mark as deleted so sync propagates the deletion
-    s.deleted = true;
-    s.updatedAt = new Date().toISOString();
+    // Soft delete: mark as deleted so sync propagates the deletion.
+    // Look it up by id: a sync may have replaced the object this row was built from.
+    const cur = sessions.find(x => x.id === s.id);
+    if (!cur) return;
+    cur.deleted = true;
+    cur.updatedAt = new Date().toISOString();
     saveSessions(sessions);
     renderAll();
     toast('Session deleted');
@@ -920,10 +1087,7 @@ function closeModal() {
 function updateModalDur() {
   const d = $('editDate').value, st = $('editStart').value, en = $('editEnd').value;
   if (d && st && en) {
-    const start = new Date(d + 'T' + st);
-    let end = new Date(d + 'T' + en);
-    if (end <= start) end = new Date(end.getTime() + 24 * 3600 * 1000); // crosses midnight
-    const sec = Math.round((end - start) / 1000);
+    const sec = WHCore.computeRange(d, st, en).seconds; // crossing midnight = next calendar day
     $('editDur').textContent = sec > 0 ? 'Duration: ' + fmtDur(sec) : 'End time must be after start time';
   } else {
     $('editDur').textContent = '';
@@ -940,10 +1104,7 @@ $('btnModalSave').onclick = () => {
   const projId = $('editProject').value || getDefaultProjectId();
   const note = $('editNote').value.trim();
   if (!d || !st || !en) { toast('Fill in date, start and end time'); return; }
-  const start = new Date(d + 'T' + st);
-  let end = new Date(d + 'T' + en);
-  if (end <= start) end = new Date(end.getTime() + 24 * 3600 * 1000); // crosses midnight
-  const sec = Math.round((end - start) / 1000);
+  const { start, end, seconds: sec } = WHCore.computeRange(d, st, en); // crossing midnight = next calendar day
   if (sec <= 0) { toast('End time must be after start time'); return; }
 
   if (editingId) {
@@ -961,7 +1122,7 @@ $('btnModalSave').onclick = () => {
     }
   } else {
     const s = {
-      id: 's' + Date.now(),
+      id: WHCore.newId('s'),
       date: d,
       start: start.toISOString(),
       end: end.toISOString(),
@@ -983,14 +1144,6 @@ $('btnAddManual').onclick = () => openModal(null);
 $('btnAddManualDay').onclick = () => openModal(null);
 
 /* ---------- Day page ---------- */
-let dayCursor = dateKey(new Date());
-
-/* ---------- Day notes ---------- */
-function getDayNotes() {
-  if (!settings.dayNotes) { settings.dayNotes = {}; saveSettings(settings); }
-  return settings.dayNotes;
-}
-
 function renderDay() {
   $('dayPicker').value = dayCursor;
   const list = filteredSessions(sessionsFor(dayCursor).sort((a, b) => a.start.localeCompare(b.start)), dayFilter);
@@ -1012,37 +1165,25 @@ $('dayPicker').onchange = e => {
 };
 $('dayFilter').onchange = e => { dayFilter = e.target.value; renderDay(); };
 
-let dayNoteTimer = null;
-let dayNotePendingDay = null;
-function flushDayNote() {
-  // Save any pending note immediately (called before day switch or page hide)
-  if (dayNoteTimer) {
-    clearTimeout(dayNoteTimer);
-    dayNoteTimer = null;
-    if (dayNotePendingDay) {
-      const v = $('dayNote').value.trim();
-      const notes = getDayNotes();
-      notes[dayNotePendingDay] = v || '';
-      dayNotePendingDay = null;
-      saveSettings(settings);
-      drivePush();
-    }
-  }
+// Save any pending note immediately (before a day switch, a sync, sign-in or page hide).
+// noPush: called from inside a sync, which uploads it anyway.
+function flushDayNote(noPush) {
+  if (!dayNoteTimer) return;
+  clearTimeout(dayNoteTimer);
+  dayNoteTimer = null;
+  const day = dayNotePendingDay, text = dayNotePendingText;
+  dayNotePendingDay = null;
+  if (day && setDayNote(day, text.trim()) && !noPush) drivePush();
 }
 $('dayNote').addEventListener('input', e => {
+  if (dayNotePendingDay && dayNotePendingDay !== dayCursor) flushDayNote();
   clearTimeout(dayNoteTimer);
   dayNotePendingDay = dayCursor;
-  dayNoteTimer = setTimeout(() => {
-    const v = e.target.value.trim();
-    const notes = getDayNotes();
-    notes[dayCursor] = v || '';
-    dayNotePendingDay = null;
-    saveSettings(settings);
-    drivePush();
-  }, 800);
+  dayNotePendingText = e.target.value;
+  dayNoteTimer = setTimeout(() => flushDayNote(), 800);
 });
 // flush pending note if user leaves the page
-window.addEventListener('pagehide', flushDayNote);
+window.addEventListener('pagehide', () => flushDayNote());
 
 /* ---------- Week page ---------- */
 let weekCursor = weekStart(new Date());
@@ -1093,7 +1234,7 @@ function renderWeek() {
       '<small>' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '</small></div>' +
       '<div class="hrs' + (secs[i] === 0 ? ' zero' : '') + '">' + (secs[i] === 0 ? '—' : fmtDur(secs[i])) + '</div>';
     r.style.cursor = 'pointer';
-    r.onclick = () => { dayCursor = k; switchPage('day'); };
+    r.onclick = () => { flushDayNote(); dayCursor = k; switchPage('day'); };
     rows.appendChild(r);
   });
 }
@@ -1149,7 +1290,7 @@ function renderMonth() {
     cell.innerHTML = '<div class="dnum">' + d + '</div>' +
       (s > 0 ? '<div class="dhrs">' + fmtDur(s) + '</div>' : '');
     if (s > 0) {
-      cell.onclick = () => { dayCursor = k; switchPage('day'); };
+      cell.onclick = () => { flushDayNote(); dayCursor = k; switchPage('day'); };
       cell.title = fmtDur(s) + ' — tap to view';
     }
     grid.appendChild(cell);
@@ -1170,7 +1311,6 @@ $('weekFilter').onchange = e => { weekFilter = e.target.value; renderWeek(); };
 $('monthFilter').onchange = e => { monthFilter = e.target.value; renderMonth(); };
 
 /* ---------- Statistics ---------- */
-let statsFilter = 'all';
 
 function renderStats() {
   const list = filteredSessions(sessions, statsFilter);
@@ -1307,7 +1447,9 @@ $('btnExport').onclick = () => {
     sessions,
     projects: getProjects(),
     defaultProjectId: getDefaultProjectId(),
+    defaultProjectUpdatedAt: settings.defaultProjectUpdatedAt,
     dayNotes: getDayNotes(),
+    dayNotesMeta: getDayNotesMeta(),
     exportedAt: new Date().toISOString()
   }, null, 2), 'application/json');
   toast('Full backup downloaded');
@@ -1351,9 +1493,10 @@ $('btnClear').onclick = async () => {
   // soft-delete all sessions so the deletion syncs
   sessions.forEach(s => { s.deleted = true; s.updatedAt = now; });
   saveSessions(sessions);
-  // clear day notes (empty string syncs the deletion)
-  const notes = getDayNotes();
-  Object.keys(notes).forEach(k => { notes[k] = ''; });
+  // clear day notes: timestamped deletions, so an older cloud copy can't bring them back
+  clearTimeout(dayNoteTimer); dayNoteTimer = null; dayNotePendingDay = null;
+  Object.keys(getDayNotes()).forEach(k => setDayNote(k, '', true));
+  $('dayNote').value = '';
   // soft-delete all non-default projects
   const defId = getDefaultProjectId();
   settings.projects.forEach(p => {
@@ -1459,10 +1602,9 @@ function renderAll() {
 }
 
 $('todayLabel').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-$('clientIdInput').value = settings.clientId || '';
 migrateSessions();
+restoreTimerState(); // before refreshProjectUI, so the timer's saved project is selected
 refreshProjectUI();
-restoreTimerState();
 if (swState === 'idle') setState('idle');
 renderAll();
 showGate();

@@ -23,7 +23,7 @@ html, body { height: 100%; }
 
 body {
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   background: var(--bg);
   color: var(--ink);
   font-size: 16px;
@@ -348,7 +348,6 @@ main { padding: 8px 16px; display: flex; flex-direction: column; gap: 14px; }
   font-size: 30px; font-weight: 800; letter-spacing: -0.03em;
 }
 .login-card .muted { margin-bottom: 6px; }
-.login-card .field { text-align: left; margin-top: 18px; }
 
 @media (min-width: 600px) {
   .app { padding: 24px 0 100px; }
