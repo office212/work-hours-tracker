@@ -1,20 +1,20 @@
 <div align="center">
 
 <a href="https://office212.github.io/work-hours-tracker/">
-  <img src="docs/readme/hero.svg" alt="Work Hours Tracker — every hour, accounted for" width="100%">
+  <img src="docs/readme/hero.svg?v=2" alt="Work Hours Tracker — every hour, accounted for" width="100%">
 </a>
 
 <br><br>
 
-<img src="docs/readme/badge-build.svg" height="28" alt="No build step">
-<img src="docs/readme/badge-deps.svg" height="28" alt="Zero dependencies">
-<img src="docs/readme/badge-pwa.svg" height="28" alt="Installable PWA">
-<img src="docs/readme/badge-offline.svg" height="28" alt="Works offline">
-<img src="docs/readme/badge-sync.svg" height="28" alt="Synced to your Google Drive">
+<img src="docs/readme/badge-build.svg?v=2" height="28" alt="No build step">
+<img src="docs/readme/badge-deps.svg?v=2" height="28" alt="Zero dependencies">
+<img src="docs/readme/badge-pwa.svg?v=2" height="28" alt="Installable PWA">
+<img src="docs/readme/badge-offline.svg?v=2" height="28" alt="Works offline">
+<img src="docs/readme/badge-sync.svg?v=2" height="28" alt="Synced to your Google Drive">
 
 <br><br>
 
-<a href="https://office212.github.io/work-hours-tracker/"><img src="docs/readme/cta.svg" height="60" alt="Open the app"></a>
+<a href="https://office212.github.io/work-hours-tracker/"><img src="docs/readme/cta.svg?v=2" height="60" alt="Open the app"></a>
 
 <br>
 
@@ -37,7 +37,7 @@ Your hours follow you to every device — and never leave your own Google accoun
 
 <br>
 
-<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+<div align="center"><img src="docs/readme/divider.svg?v=2" width="100%" alt=""></div>
 
 <h2 align="center" id="features">Features</h2>
 
@@ -47,13 +47,13 @@ Your hours follow you to every device — and never leave your own Google accoun
 <tr>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-timer.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-timer.svg?v=2" width="48" height="48" alt="">
 <h3>A stopwatch that keeps up</h3>
 <p>Start, pause, resume, <b>Stop &amp; Save</b>. Hit <kbd>Space</kbd> to pause or resume without reaching for the mouse. The running time shows in the browser tab title, and the timer survives refreshes and closed tabs.</p>
 </td>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-projects.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-projects.svg?v=2" width="48" height="48" alt="">
 <h3>Projects</h3>
 <p>Unlimited projects for clients, jobs or departments. Star one as the <b>default</b> and the timer uses it automatically. Delete a project and its sessions move to the default — nothing is lost.</p>
 </td>
@@ -61,13 +61,13 @@ Your hours follow you to every device — and never leave your own Google accoun
 <tr>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-notes.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-notes.svg?v=2" width="48" height="48" alt="">
 <h3>Notes where they belong</h3>
 <p>Attach a note to any <b>session</b>, and keep a free-text note for each <b>day</b> — saved as you type. Forgot to start the timer? Add or edit hours manually.</p>
 </td>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-export.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-export.svg?v=2" width="48" height="48" alt="">
 <h3>Take it with you</h3>
 <p>Export <b>Hours (CSV)</b> for a spreadsheet or invoice, <b>Notes (CSV)</b> for your records, or a <b>Full Backup (JSON)</b> with everything, including projects and settings.</p>
 </td>
@@ -75,13 +75,13 @@ Your hours follow you to every device — and never leave your own Google accoun
 <tr>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-devices.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-devices.svg?v=2" width="48" height="48" alt="">
 <h3>One app, every screen</h3>
 <p>Mobile-first with a thumb-friendly floating tab bar; on desktop it widens into top navigation and a side-by-side timer. <b>Install it</b> to your home screen and it opens full-screen like a native app.</p>
 </td>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-offline.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-offline.svg?v=2" width="48" height="48" alt="">
 <h3>Offline first</h3>
 <p>Everything works without a connection. Changes are kept on the device and sync automatically the moment you're back online.</p>
 </td>
@@ -89,13 +89,13 @@ Your hours follow you to every device — and never leave your own Google accoun
 <tr>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-dial.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-dial.svg?v=2" width="48" height="48" alt="">
 <h3>Your day at a glance</h3>
 <p>The timer sits in a watch-bezel <b>dial</b> that fills toward an 8-hour day, with a dot that sweeps with the seconds. Below it, a <b>day timeline</b> from 7 AM to 7 PM shows every session as a colored block, with a marker for now. Every time and number is set in tabular figures, so nothing jumps while it counts.</p>
 </td>
 <td width="50%" valign="top">
 <br>
-<img src="docs/readme/icon-theme.svg" width="48" height="48" alt="">
+<img src="docs/readme/icon-theme.svg?v=2" width="48" height="48" alt="">
 <h3>Light, dark or auto</h3>
 <p>A warm paper look by day and a <b>dark mode</b> for late sessions. By default it follows your system setting; pick <b>Auto</b>, <b>Light</b> or <b>Dark</b> in the Account tab to choose for yourself. System fonts only, so it looks right offline too.</p>
 </td>
@@ -104,7 +104,7 @@ Your hours follow you to every device — and never leave your own Google accoun
 
 <br>
 
-<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+<div align="center"><img src="docs/readme/divider.svg?v=2" width="100%" alt=""></div>
 
 <h2 align="center" id="views">Six views, one tap apart</h2>
 
@@ -112,8 +112,8 @@ Your hours follow you to every device — and never leave your own Google accoun
 
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/views-dark.svg">
-    <img src="docs/readme/views.svg" alt="Timer dial with the day timeline, stacked week chart, month heatmap and statistics views" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/views-dark.svg?v=2">
+    <img src="docs/readme/views.svg?v=2" alt="Timer dial with the day timeline, stacked week chart, month heatmap and statistics views" width="100%">
   </picture>
 </div>
 
@@ -133,7 +133,7 @@ Every view can be filtered by project.
 
 <br>
 
-<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+<div align="center"><img src="docs/readme/divider.svg?v=2" width="100%" alt=""></div>
 
 <h2 align="center" id="privacy">Your data stays yours</h2>
 
@@ -164,14 +164,14 @@ Each Google account sees only its own hours. Signing out clears the local copy f
 
 <br>
 
-<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+<div align="center"><img src="docs/readme/divider.svg?v=2" width="100%" alt=""></div>
 
 <h2 align="center" id="how-it-works">How it works</h2>
 
 <p align="center">Every device keeps its own copy and syncs through a single private file.</p>
 
 <div align="center">
-  <img src="docs/readme/sync.svg" alt="Phone and laptop each keep a local copy and sync through work-hours.json in your Google Drive appDataFolder" width="100%">
+  <img src="docs/readme/sync.svg?v=2" alt="Phone and laptop each keep a local copy and sync through work-hours.json in your Google Drive appDataFolder" width="100%">
 </div>
 
 <br>
@@ -183,7 +183,7 @@ Each Google account sees only its own hours. Signing out clears the local copy f
 
 <br>
 
-<div align="center"><img src="docs/readme/divider.svg" width="100%" alt=""></div>
+<div align="center"><img src="docs/readme/divider.svg?v=2" width="100%" alt=""></div>
 
 <h2 align="center" id="self-hosting">Self-hosting</h2>
 
@@ -235,5 +235,5 @@ work-hours-tracker/
 <br>
 
 <div align="center">
-  <img src="docs/readme/footer.svg" alt="Made for people who would rather do the work than log it." width="100%">
+  <img src="docs/readme/footer.svg?v=2" alt="Made for people who would rather do the work than log it." width="100%">
 </div>
