@@ -431,6 +431,34 @@ async function S6_timerProject(t) {
   t.check(inCloud && inCloud.projectId === 'p_x', 'saved session missing from cloud or wrong project: ' + JSON.stringify(inCloud));
 }
 
+/* ---------- S7: daily goal syncs between devices ---------- */
+async function S7_dailyGoal(t) {
+  const base = [stamped(mkSession('g0', '2026-11-05', '09:00', 1))];
+  const file = t.mock.createFile(DATA_NAME, cloudDoc(base)); // old-format file: no goal field
+  const A = await t.device({ name: 'A', sessions: base, settings: settings(), token: 'tokA' });
+  const B = await t.device({ name: 'B', sessions: base, settings: settings(), token: 'tokB' });
+  t.step('A sets the goal to 6h and syncs');
+  await A.tab('settings');
+  await A.page.selectOption('#dailyGoal', '360');
+  await A.sync();
+  t.check(t.cloud().dailyGoalMinutes === 360, 'cloud goal is ' + JSON.stringify(t.cloud().dailyGoalMinutes));
+  t.check(allIds(t.cloud().sessions).includes('g0'), 'session g0 lost from cloud');
+  t.step('B pulls');
+  await B.sync();
+  t.check((await B.settings()).dailyGoalMinutes === 360, 'B goal is ' + JSON.stringify((await B.settings()).dailyGoalMinutes));
+  t.check(await B.value('dailyGoal') === '360', 'B #dailyGoal shows ' + JSON.stringify(await B.value('dailyGoal')));
+  t.step('an old app version rewrites the cloud file without the goal field; A syncs');
+  t.mock.updateJson(file.id, d => { delete d.dailyGoalMinutes; delete d.dailyGoalUpdatedAt; });
+  await A.sync();
+  t.check(t.cloud().dailyGoalMinutes === 360, 'goal not restored to cloud: ' + JSON.stringify(t.cloud().dailyGoalMinutes));
+  t.step('B turns the goal off (newer); A pulls');
+  await B.tab('settings');
+  await B.page.selectOption('#dailyGoal', '0');
+  await B.sync();
+  await A.sync();
+  t.check((await A.settings()).dailyGoalMinutes === 0, 'A goal after B turned it off: ' + JSON.stringify((await A.settings()).dailyGoalMinutes));
+}
+
 module.exports = [
   ['S0 harness self-test', S0_harness],
   ['S1 older device does not overwrite newer data', S1_olderDeviceDoesNotOverwrite],
@@ -440,4 +468,5 @@ module.exports = [
   ['S5a corrupt cloud file preserved', S5a_corruptFile],
   ['S5b duplicate cloud files merged', S5b_duplicateFiles],
   ['S6 running timer keeps its project', S6_timerProject],
+  ['S7 daily goal syncs between devices', S7_dailyGoal],
 ];

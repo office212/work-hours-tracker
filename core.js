@@ -89,8 +89,19 @@
     return { id: w.id, updatedAt: w.updatedAt || undefined };
   }
 
+  /* A single synced setting: { value, updatedAt }. A missing value is "not set"
+   * (old files and old app versions never have it); otherwise newest wins,
+   * tie -> cloud, as for records. */
+  function mergeValue(local, cloud) {
+    const has = x => !!x && x.value !== undefined && x.value !== null;
+    if (!has(cloud)) return has(local) ? local : null;
+    if (!has(local)) return cloud;
+    return pickRecord(local, cloud);
+  }
+
   /* ---------- Whole documents ----------
-   * doc: { sessions, projects, defaultProjectId, defaultProjectUpdatedAt, dayNotes, dayNotesMeta }
+   * doc: { sessions, projects, defaultProjectId, defaultProjectUpdatedAt, dayNotes, dayNotesMeta,
+   *        dailyGoalMinutes, dailyGoalUpdatedAt }
    * Every field is optional (old cloud files lack the *Meta / *UpdatedAt ones).
    * Never mutates its inputs. The result always contains every session and
    * project id from both sides. */
@@ -105,6 +116,13 @@
     const dn = mergeDayNotes(local.dayNotes, local.dayNotesMeta, cloud.dayNotes, cloud.dayNotesMeta);
     const out = { sessions, projects, defaultProjectId: def.id, dayNotes: dn.notes, dayNotesMeta: dn.meta };
     if (def.updatedAt) out.defaultProjectUpdatedAt = def.updatedAt;
+    const goal = mergeValue(
+      { value: local.dailyGoalMinutes, updatedAt: local.dailyGoalUpdatedAt },
+      { value: cloud.dailyGoalMinutes, updatedAt: cloud.dailyGoalUpdatedAt });
+    if (goal) {
+      out.dailyGoalMinutes = goal.value;
+      if (goal.updatedAt) out.dailyGoalUpdatedAt = goal.updatedAt;
+    }
     return out;
   }
 
@@ -122,7 +140,9 @@
     return JSON.stringify(sortDeep({
       sessions: byId(doc.sessions), projects: byId(doc.projects),
       defaultProjectId: doc.defaultProjectId || null, defaultProjectUpdatedAt: doc.defaultProjectUpdatedAt || null,
-      dayNotes: sortObj(doc.dayNotes), dayNotesMeta: sortObj(doc.dayNotesMeta)
+      dayNotes: sortObj(doc.dayNotes), dayNotesMeta: sortObj(doc.dayNotesMeta),
+      dailyGoalMinutes: doc.dailyGoalMinutes == null ? null : doc.dailyGoalMinutes,
+      dailyGoalUpdatedAt: doc.dailyGoalUpdatedAt || null
     }));
   }
   function docsEqual(a, b) { return canonical(a) === canonical(b); }
@@ -148,7 +168,7 @@
     return { start, end, seconds: Math.round((end - start) / 1000) };
   }
 
-  const api = { pickRecord, mergeById, mergeDayNotes, mergeDefault, mergeDocs, mergeAll, canonical, docsEqual, newId, computeRange };
+  const api = { pickRecord, mergeById, mergeDayNotes, mergeDefault, mergeValue, mergeDocs, mergeAll, canonical, docsEqual, newId, computeRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WHCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

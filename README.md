@@ -91,7 +91,7 @@ Your hours follow you to every device — and never leave your own Google accoun
 <br>
 <img src="docs/readme/icon-dial.svg?v=2" width="48" height="48" alt="">
 <h3>Your day at a glance</h3>
-<p>The timer sits in a watch-bezel <b>dial</b> that fills toward an 8-hour day, with a dot that sweeps with the seconds. Below it, a <b>day timeline</b> from 7 AM to 7 PM shows every session as a colored block, with a marker for now. Every time and number is set in tabular figures, so nothing jumps while it counts.</p>
+<p>The timer sits in a watch-bezel <b>dial</b> that fills toward your daily goal (8 hours unless you change it in Account, or no goal at all), with a dot that sweeps with the seconds. Below it, a <b>day timeline</b> from 7 AM to 7 PM shows every session as a colored block, with a marker for now. Every time and number is set in tabular figures, so nothing jumps while it counts.</p>
 </td>
 <td width="50%" valign="top">
 <br>
@@ -123,10 +123,10 @@ Your hours follow you to every device — and never leave your own Google accoun
 <tr><th align="left">View</th><th align="left">What you get</th></tr>
 <tr><td><b>Timer</b></td><td>The stopwatch in its dial, today's total, a 7 AM – 7 PM timeline and today's sessions</td></tr>
 <tr><td><b>Day</b></td><td>Daily log with a date picker, the day's timeline, day note, and edit / delete for each session</td></tr>
-<tr><td><b>Week</b></td><td>Bars stacked by project against a dashed 8 h goal line, plus a per-day breakdown — step back and forth through weeks</td></tr>
+<tr><td><b>Week</b></td><td>Bars stacked by project against a dashed line at your daily goal, plus a per-day breakdown — step back and forth through weeks</td></tr>
 <tr><td><b>Month</b></td><td>A real calendar grid as a heatmap — the more hours, the deeper the orange. Tap any day to open its details</td></tr>
 <tr><td><b>Stats</b></td><td>Totals, averages, day streak, a 12-week trend line, hours per project as a donut, and highlights like your best day and busiest weekday</td></tr>
-<tr><td><b>Account</b></td><td>Projects, sync status, appearance (Auto / Light / Dark), exports and install</td></tr>
+<tr><td><b>Account</b></td><td>Projects, daily goal, sync status, appearance (Auto / Light / Dark), exports and install</td></tr>
 </table>
 
 Every view can be filtered by project.

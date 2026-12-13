@@ -185,3 +185,27 @@ test('newId: prefix + unique string; 1000 calls -> 1000 unique', () => {
   assert.equal(set.size, 1000);
   assert.ok(newId('p').startsWith('p'));
 });
+
+/* ---------- Daily goal (synced setting) ---------- */
+test('mergeDocs: daily goal - newest wins, missing on one side keeps the other', () => {
+  const a = { dailyGoalMinutes: 420, dailyGoalUpdatedAt: T1 };
+  const b = { dailyGoalMinutes: 540, dailyGoalUpdatedAt: T2 };
+  assert.equal(mergeDocs(a, b).dailyGoalMinutes, 540);
+  assert.equal(mergeDocs(b, a).dailyGoalMinutes, 540);
+  assert.equal(mergeDocs(b, a).dailyGoalUpdatedAt, T2);
+  // old cloud file / old app version: no goal field -> the local goal survives
+  assert.equal(mergeDocs(a, legacyCloud()).dailyGoalMinutes, 420);
+  assert.equal(mergeDocs(legacyCloud(), a).dailyGoalMinutes, 420);
+  // 0 (no goal) is a real value, not "missing"
+  const off = { dailyGoalMinutes: 0, dailyGoalUpdatedAt: T3 };
+  assert.equal(mergeDocs(b, off).dailyGoalMinutes, 0);
+  assert.equal(mergeDocs(off, b).dailyGoalMinutes, 0);
+});
+
+test('mergeDocs: no goal anywhere adds no goal fields; docsEqual sees goal changes', () => {
+  const r = mergeDocs(legacyCloud(), {});
+  assert.equal('dailyGoalMinutes' in r, false);
+  const base = legacyCloud();
+  assert.equal(docsEqual(base, Object.assign(clone(base), { dailyGoalMinutes: 420, dailyGoalUpdatedAt: T1 })), false);
+  assert.equal(docsEqual(Object.assign(clone(base), { dailyGoalMinutes: 420 }), Object.assign(clone(base), { dailyGoalMinutes: 420 })), true);
+});
