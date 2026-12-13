@@ -571,7 +571,9 @@ function localDoc() {
     defaultProjectId: settings.defaultProjectId,
     defaultProjectUpdatedAt: settings.defaultProjectUpdatedAt,
     dayNotes: getDayNotes(),
-    dayNotesMeta: getDayNotesMeta()
+    dayNotesMeta: getDayNotesMeta(),
+    dailyGoalMinutes: settings.dailyGoalMinutes,
+    dailyGoalUpdatedAt: settings.dailyGoalUpdatedAt
   };
 }
 
@@ -622,6 +624,10 @@ function applyCloud(cloudDoc) {
   if (m.defaultProjectUpdatedAt) settings.defaultProjectUpdatedAt = m.defaultProjectUpdatedAt;
   settings.dayNotes = m.dayNotes;
   settings.dayNotesMeta = m.dayNotesMeta;
+  if (m.dailyGoalMinutes != null) {
+    settings.dailyGoalMinutes = m.dailyGoalMinutes;
+    if (m.dailyGoalUpdatedAt) settings.dailyGoalUpdatedAt = m.dailyGoalUpdatedAt;
+  }
   saveSettings(settings);
   // A running/paused timer keeps its project. When idle, the selection follows
   // the new default only if it was on the old default.
@@ -1454,6 +1460,8 @@ $('btnExport').onclick = () => {
     defaultProjectUpdatedAt: settings.defaultProjectUpdatedAt,
     dayNotes: getDayNotes(),
     dayNotesMeta: getDayNotesMeta(),
+    dailyGoalMinutes: settings.dailyGoalMinutes,
+    dailyGoalUpdatedAt: settings.dailyGoalUpdatedAt,
     exportedAt: new Date().toISOString()
   }, null, 2), 'application/json');
   toast('Full backup downloaded');
@@ -1513,7 +1521,16 @@ $('btnClear').onclick = async () => {
 };
 
 /* ---------- Visuals (display only: nothing here changes data) ---------- */
-const DAY_GOAL_SEC = 8 * 3600; // the dial's daily reference
+const DEFAULT_GOAL_MIN = 8 * 60;
+// Daily goal in seconds (Account > Daily Goal; synced). 0 = no goal.
+function goalSec() {
+  const m = Number(settings.dailyGoalMinutes);
+  return (Number.isFinite(m) && m >= 0 && m <= 24 * 60 ? m : DEFAULT_GOAL_MIN) * 60;
+}
+function fmtGoal(sec) {
+  const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60);
+  return m ? (h ? h + 'h ' : '') + m + 'm' : h + 'h';
+}
 const ARC_LEN = 2 * Math.PI * 124;
 const PROJECT_COLORS = ['#E2591F', '#3157D5', '#CDBE9E', '#2F8F5B', '#8E4FB8', '#1D8A99', '#C2417A', '#7A746A'];
 
@@ -1534,10 +1551,11 @@ function renderDial(ms) {
   const arc = $('dialArc');
   if (!arc) return;
   const done = totalFor(dateKey(new Date())) + (swState === 'idle' ? 0 : ms / 1000);
-  const frac = Math.min(1, done / DAY_GOAL_SEC);
+  const goal = goalSec();
+  const frac = goal ? Math.min(1, done / goal) : 0;
   arc.setAttribute('stroke-dasharray', (ARC_LEN * frac).toFixed(1) + ' ' + ARC_LEN.toFixed(1));
   $('dialSweep').style.transform = 'rotate(' + (Math.floor(ms / 1000) * 6) + 'deg)';
-  $('dialGoal').textContent = fmtDur(done) + ' of 8h today';
+  $('dialGoal').textContent = fmtDur(done) + (goal ? ' of ' + fmtGoal(goal) : '') + ' today';
 }
 
 /* Day timeline: 7 AM - 7 PM by default, widened to fit earlier/later sessions */
@@ -1594,7 +1612,7 @@ function updateLiveRibbon() {
   });
 }
 
-/* Week chart: one stacked bar per day (by project), with the 8h reference line */
+/* Week chart: one stacked bar per day (by project), with the daily goal line */
 function renderStackedWeek(chart, legend, days, filter) {
   if (!chart) return;
   const per = days.map(d => {
@@ -1603,11 +1621,12 @@ function renderStackedWeek(chart, legend, days, filter) {
     return by;
   });
   const totals = per.map(by => Object.values(by).reduce((a, b) => a + b, 0));
-  const scale = Math.max(DAY_GOAL_SEC * 1.15, Math.max.apply(null, totals));
+  const goal = goalSec();
+  const scale = Math.max(goal ? goal * 1.15 : 3600, Math.max.apply(null, totals));
   const dowNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   const todayK = dateKey(new Date());
   const used = {};
-  chart.innerHTML = '<div class="goal-line" style="bottom:' + (DAY_GOAL_SEC / scale * 100).toFixed(1) + '%"><span>8h</span></div>';
+  chart.innerHTML = goal ? '<div class="goal-line" style="bottom:' + (goal / scale * 100).toFixed(1) + '%"><span>' + fmtGoal(goal) + '</span></div>' : '';
   days.forEach((d, i) => {
     const col = document.createElement('div');
     col.className = 'bar-col' + (dateKey(d) === todayK ? ' today' : '');
@@ -1717,6 +1736,35 @@ document.querySelectorAll('[data-theme-choice]').forEach(b => {
 if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme);
 applyTheme();
 
+/* ---------- Daily goal (Account) ---------- */
+function renderGoalSetting() {
+  const sel = $('dailyGoal');
+  if (!sel) return;
+  const cur = goalSec() / 60;
+  if (!sel.options.length) {
+    const opts = [[0, 'No goal']];
+    for (let m = 60; m <= 12 * 60; m += 30) opts.push([m, fmtGoal(m * 60)]);
+    sel.innerHTML = opts.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+  }
+  if (![...sel.options].some(o => Number(o.value) === cur)) {
+    // a value set elsewhere (e.g. a backup) that is not in the list
+    const o = document.createElement('option');
+    o.value = String(cur); o.textContent = fmtGoal(cur * 60);
+    sel.appendChild(o);
+  }
+  sel.value = String(cur);
+}
+$('dailyGoal').onchange = e => {
+  const v = Number(e.target.value);
+  if (!Number.isFinite(v) || v < 0 || v > 24 * 60) return;
+  settings.dailyGoalMinutes = v;
+  settings.dailyGoalUpdatedAt = new Date().toISOString();
+  saveSettings(settings);
+  drivePush();
+  renderAll();
+  toast(v ? 'Daily goal: ' + fmtGoal(v * 60) : 'Daily goal off');
+};
+
 /* ---------- PWA install ---------- */
 let deferredPrompt = null;
 
@@ -1809,6 +1857,7 @@ function renderAll() {
   renderMonth();
   renderStats();
   renderDash();
+  renderGoalSetting();
   renderTimer(true);
 }
 
