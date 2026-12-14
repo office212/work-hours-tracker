@@ -980,12 +980,14 @@ function togglePauseResume() {
   else if (swState === 'paused') { swStart = Date.now(); setState('running'); }
 }
 
-$('btnToggle').onclick = () => {
+function startPauseResume() {
   if (swState === 'idle') { swStart = Date.now(); swFirstStart = Date.now(); setState('running'); }
   else togglePauseResume();
-};
+}
 
-// Spacebar = pause/resume, but only on the Timer tab and never while typing
+$('btnToggle').onclick = startPauseResume;
+
+// Spacebar = start/pause/resume (same as the central button), but only on the Timer tab and never while typing
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' && e.key !== ' ') return;
   if ($('mainApp').classList.contains('hidden')) return;
@@ -996,7 +998,7 @@ document.addEventListener('keydown', e => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (tag === 'BUTTON' && el) el.blur(); // avoid double-trigger on focused button
   e.preventDefault();
-  togglePauseResume();
+  startPauseResume();
 });
 $('btnReset').onclick = () => { swElapsed = 0; swFirstStart = 0; setState('idle'); clearTimerState(); };
 

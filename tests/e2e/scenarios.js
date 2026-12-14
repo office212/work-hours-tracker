@@ -459,6 +459,25 @@ async function S7_dailyGoal(t) {
   t.check((await A.settings()).dailyGoalMinutes === 0, 'A goal after B turned it off: ' + JSON.stringify((await A.settings()).dailyGoalMinutes));
 }
 
+/* ---------- S8: spacebar starts, pauses and resumes the timer ---------- */
+async function S8_spacebarTimer(t) {
+  const T = await t.device({ name: 'T', sessions: [], settings: settings({}), token: 'tokT' });
+  await T.tab('timer');
+  await T.page.evaluate(() => document.activeElement && document.activeElement.blur());
+  const label = () => T.page.textContent('#btnToggle');
+  t.require((await label()).trim() === 'Start', 'timer not idle at start (button: ' + JSON.stringify(await label()) + ')');
+  t.step('Space from idle starts the timer');
+  await T.page.keyboard.press('Space');
+  t.require(await T.isShown('btnStop'), 'Space did not start the timer from idle (#btnStop hidden)');
+  t.check((await label()).trim() === 'Pause', 'button not "Pause" after Space start');
+  t.step('Space pauses');
+  await T.page.keyboard.press('Space');
+  t.check((await label()).trim() === 'Resume', 'Space did not pause the running timer');
+  t.step('Space resumes');
+  await T.page.keyboard.press('Space');
+  t.check((await label()).trim() === 'Pause', 'Space did not resume the paused timer');
+}
+
 module.exports = [
   ['S0 harness self-test', S0_harness],
   ['S1 older device does not overwrite newer data', S1_olderDeviceDoesNotOverwrite],
@@ -469,4 +488,5 @@ module.exports = [
   ['S5b duplicate cloud files merged', S5b_duplicateFiles],
   ['S6 running timer keeps its project', S6_timerProject],
   ['S7 daily goal syncs between devices', S7_dailyGoal],
+  ['S8 spacebar starts, pauses and resumes the timer', S8_spacebarTimer],
 ];
